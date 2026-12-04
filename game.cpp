@@ -10,6 +10,7 @@
 //  This is the main file you will edit to build your game.
 //  Read the comments carefully – every section is explained.
 // ============================================================
+// checking
 
 #include "util.h"    // drawing helpers (DrawCircle, DrawSquare, etc.)
 #include <iostream>  // for cout / cin
