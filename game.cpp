@@ -1,7 +1,8 @@
 // ============================================================
 //  game.cpp  –  Rush Hour Game
 //  Department of Computing
-//
+// PF project 
+//   Name Maaz khan & sohaib
 //  HOW TO BUILD AND RUN:
 //    1. bash install-libraries.sh   (only needed once)
 //    2. make
