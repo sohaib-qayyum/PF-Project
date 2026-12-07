@@ -1,18 +1,23 @@
+
+/*
+    Institute of Space Technology, Islamabad
+    Department of Computing
+
+    Course: Programming Fundamentals (CS07)
+    Semester: Fall 2026
+    Project: Rush Hour
+
+    Group Members:
+
+    1. Name: Sohaib Qayyum
+       Registration No: 260201061
+
+    2. Name: Maaz Khan
+       Registration No: 260201104
+
+    Section: CS 07 B
+*/
 // ============================================================
-//Testing By Sohaib Maaz.
-//  game.cpp  –  Rush Hour Game
-//  Department of Computing
-// PF project 
-//   Name Maaz khan & sohaib
-//  HOW TO BUILD AND RUN:
-//    1. bash install-libraries.sh   (only needed once)
-//    2. make
-//    3. ./game
-//
-//  This is the main file you will edit to build your game.
-//  Read the comments carefully – every section is explained.
-// ============================================================
-// ch
 
 #include "util.h"    // drawing helpers (DrawCircle, DrawSquare, etc.)
 #include <iostream>  // for cout / cin
@@ -51,6 +56,7 @@ bool movingLeft = true;
 //
 //  You do NOT need to change this function.
 // ============================================================
+
 void SetCanvasSize(int width, int height) {
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -111,7 +117,9 @@ void GameDisplay() {
     // All values are between 0.0 (dark) and 1.0 (bright).
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
+
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
+    DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
 
     // --- Draw game objects ---
 
