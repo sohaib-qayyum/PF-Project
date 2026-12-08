@@ -100,16 +100,8 @@ void moveDemoCar() {
 }
 
 
-// ============================================================
-//  GameDisplay
-//
-//  This function is called automatically every frame to draw
-//  everything on screen.
-//
-//  ORDER MATTERS: things drawn later appear on top of things
-//  drawn earlier (like layers of paper).
-//
-//  To add new objects, call drawing functions from util.h here.
+// ======================Sohaib======================================
+
 // constant for rows and coulmns
 const int ROWS = 20;
 const int COLS = 20;
@@ -130,16 +122,35 @@ const int CELL_SIZE = 40;
     }
     return board;
 }
+//  BOARD FUNCTIONS (Sohaib)
+
+void deleteBoard(int** board) {
+    for (int r = 0; r < ROWS; r++) {
+        // TODO: free row r (it was made with new int[COLS], so use delete[])
+    }
+    // TODO: free the array of row pointers (it was made with new int*[ROWS])
+}
+int** board = NULL;
     
+// ==========Sohaib==================================================
 // ============================================================
+//  GameDisplay
+//
+//  This function is called automatically every frame to draw
+//  everything on screen.
+//
+//  ORDER MATTERS: things drawn later appear on top of things
+//  drawn earlier (like layers of paper).
+//
+//  To add new objects, call drawing functions from util.h here.
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
     // All values are between 0.0 (dark) and 1.0 (bright).
     // Currently set to solid black.
-    //glClearColor(0.0, 0.0, 0.0, 1.0);
+    glClearColor(0.0, 0.0, 0.0, 1.0);
 
-    //glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
+    glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
     
  
 
@@ -214,6 +225,7 @@ void NonPrintableKeys(int key, int x, int y) {
     else if (key == GLUT_KEY_DOWN) {
         carY -= 10;         // move car down
     }
+    deleteBoard(board);
 
     glutPostRedisplay();    // redraw the screen after the key press
 }
@@ -346,7 +358,7 @@ int main(int argc, char* argv[]) {
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);  // use double-buffering for smooth animation
     glutInitWindowPosition(50, 50);                // position of the window on screen
     glutInitWindowSize(windowWidth, windowHeight); // size of the window in pixels
-    glutCreateWindow("Rush Hour - Department of Computing"); // window title bar text
+    glutCreateWindow("Rush Hour Drivers Sohaib and Maaz"); // window title bar text
     SetCanvasSize(windowWidth, windowHeight);      // set up the coordinate system
 
     // Tell the library which functions to call for each event:
@@ -361,6 +373,8 @@ int main(int argc, char* argv[]) {
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
     glutMainLoop();
+    board = createBoard();
+    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later
 
     return 0;
 }
