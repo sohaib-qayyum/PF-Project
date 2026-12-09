@@ -402,7 +402,7 @@ int main(int argc, char* argv[]) {
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
     board = createBoard();
-    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later i will remove it later
+    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print i will remove it later
 
     glutMainLoop();
     return 0;
