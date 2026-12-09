@@ -196,7 +196,7 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (key == 27) {
         exit(0);
     }
-
+// printable keys updated (maaz-dev)
     // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
