@@ -124,11 +124,13 @@ const int CELL_SIZE = 40;
 }
 //  BOARD FUNCTIONS (Sohaib)
 
+// Frees the board from memory: rows first, then the row-pointer array.
 void deleteBoard(int** board) {
+
     for (int r = 0; r < ROWS; r++) {
-        // TODO: free row r (it was made with new int[COLS], so use delete[])
+        delete[] board[r];      // frees row r (made with new int[COLS])
     }
-    // TODO: free the array of row pointers (it was made with new int*[ROWS])
+    delete[] board;             // frees the row pointers (made with new int*[ROWS])
 }
 int** board = NULL;
     
