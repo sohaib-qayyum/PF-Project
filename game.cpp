@@ -217,6 +217,7 @@ void NonPrintableKeys(int key, int x, int y) {
 
     if (key == GLUT_KEY_LEFT) {
         carX -= 10;         // move car left
+    cout << "NonPrintableKey: Left Arrow pressed!" << endl;
     }
     else if (key == GLUT_KEY_RIGHT) {
         carX += 10;         // move car right
@@ -253,7 +254,12 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
     }
-
+     if(key == ' ')
+     {
+    
+    cout << "PrintableKey: Spacebar pressed!" << endl;
+    }
+     
     glutPostRedisplay();    // redraw the screen after the key press
 }
 
