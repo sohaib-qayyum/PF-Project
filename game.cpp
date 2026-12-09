@@ -27,10 +27,19 @@ using namespace std;
 //  Think of them as the "memory" of your game.
 // ============================================================
 
+
 // Position of the player's car (x = horizontal, y = vertical).
 // (0, 0) is the bottom-left corner of the window.
 int carX = 400;
 int carY = 400;
+// ==================== update global variable (maaz-dev) ====================
+const int ROWS = 20;
+const int COLS = 20;
+const int CELL_SIZE = 40;
+
+int taxiRow = 0;   // Top row (0 to 19)
+int taxiCol = 0;   // Left column (0 to 19)
+// ===================== global varialble END =====================
 
 // The player's score (increases as the game progresses).
 int score = 0;
@@ -65,11 +74,18 @@ void SetCanvasSize(int width, int height) {
 //  Draws the player's car as a white square at (carX, carY).
 //  To change the car's appearance, modify what's inside here.
 // ============================================================
+// we use another function instead of this void drawCar() {
+//     // DrawSquare(carX, carY, 20, colors[WHITE]);
+// }
+    // ==================== update the drawcar function (maaz-dev) ====================
 void drawCar() {
-    DrawSquare(carX, carY, 20, colors[WHITE]);
+
+    int pixelX = taxiCol * CELL_SIZE;
+    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
+    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
+
 }
-
-
+    // ===================== drawcar function END =====================
 // ============================================================
 //  moveDemoCar
 //
@@ -161,25 +177,28 @@ void GameDisplay() {
 //  key  -> which key was pressed (e.g. GLUT_KEY_LEFT)
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
+// non-printablekeys has been updated (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
 
     if (key == GLUT_KEY_LEFT) {
-        carX -= 10;         // move car left
-    cout << "NonPrintableKey: Left Arrow pressed!" << endl;
+        taxiCol--;
     }
     else if (key == GLUT_KEY_RIGHT) {
-        carX += 10;         // move car right
+        taxiCol++;
     }
     else if (key == GLUT_KEY_UP) {
-        carY += 10;         // move car up
+        taxiRow--;
     }
     else if (key == GLUT_KEY_DOWN) {
-        carY -= 10;         // move car down
+        taxiRow++;
     }
+
+    cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
+
 
     glutPostRedisplay();    // redraw the screen after the key press
 }
-
+    // ===================== nonprintablekeys function END =====================
 
 // ============================================================
 //  PrintableKeys
