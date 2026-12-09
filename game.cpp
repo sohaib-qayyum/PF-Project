@@ -132,7 +132,35 @@ void deleteBoard(int** board) {
     }
     delete[] board;             // frees the row pointers (made with new int*[ROWS])
 }
+
 int** board = NULL;
+int taxiRow = 0;
+int taxiCol = 0;
+// Board 20 x 20 == 400 cells in the board By ===Sohaib===
+// Converts a column number to the x position (left edge) of that cell.
+int cellX(int col) {
+    return col * CELL_SIZE;
+}
+
+// Converts a row number to the y position (bottom edge) of that cell.
+// Row 0 is the TOP of the board, but y = 0 is the BOTTOM of the window,
+// so the row number is flipped.
+int cellY(int row) {
+    return (ROWS - 1 - row) * CELL_SIZE;
+}
+
+// Draws all 400 cells. Checkerboard for now, just to test positions.
+void drawBoard(int** board) {
+    for (int row = 0; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+            if ((row + col) % 2 == 0) {
+                DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[WHITE]);
+            } else {
+                DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[BLACK]);
+            }
+        }
+    }
+}
     
 // ==========Sohaib==================================================
 // ============================================================
@@ -153,8 +181,7 @@ void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
 
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
-    
- 
+    drawBoard(board);      // board first, so everything else draws on top by sohaib
 
     //DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
 
@@ -163,8 +190,6 @@ void GameDisplay() {
     //DrawSquare(100, 100, 50, colors[WHITE]);
     //Inserting the second square Red.....2
     //DrawSquare(150, 100, 50, colors[RED]);
-
-
 
     // A red square near the bottom center (x=400, y=20, size=40)
     //DrawSquare(400, 20, 40, colors[RED]);
@@ -196,13 +221,12 @@ void GameDisplay() {
     //DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
     //DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
 
-    // Draw the player's car
+    // Draw the player's car (on top of the board)
     drawCar();
 
     // Show everything on screen (do not remove this line)
     glutSwapBuffers();
 }
-
 
 // ============================================================
 //  NonPrintableKeys
@@ -217,6 +241,7 @@ void NonPrintableKeys(int key, int x, int y) {
 
     if (key == GLUT_KEY_LEFT) {
         carX -= 10;         // move car left
+    cout << "NonPrintableKey: Left Arrow pressed!" << endl;
     }
     else if (key == GLUT_KEY_RIGHT) {
         carX += 10;         // move car right
@@ -227,11 +252,8 @@ void NonPrintableKeys(int key, int x, int y) {
     else if (key == GLUT_KEY_DOWN) {
         carY -= 10;         // move car down
     }
-    deleteBoard(board);
-
     glutPostRedisplay();    // redraw the screen after the key press
 }
-
 
 // ============================================================
 //  PrintableKeys
@@ -244,16 +266,21 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
 
-    // Press Escape (ASCII 27) to close the game
-    if (key == 27) {
+     if (key == 27) {
+        deleteBoard(board);
         exit(0);
     }
-
+// printable keys updated (maaz-dev)
     // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
     }
-
+     if(key == ' ')
+     {
+    
+    cout << "PrintableKey: Spacebar pressed!" << endl;
+    }
+     
     glutPostRedisplay();    // redraw the screen after the key press
 }
 
@@ -374,9 +401,10 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
-    glutMainLoop();
     board = createBoard();
-    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later
+    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later i will remove it later
 
+    glutMainLoop();
     return 0;
+
 }
