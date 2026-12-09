@@ -100,6 +100,41 @@ void moveDemoCar() {
 }
 
 
+// ======================Sohaib======================================
+
+// constant for rows and coulmns
+const int ROWS = 20;
+const int COLS = 20;
+const int CELL_SIZE = 40;
+   // Adding Function for board!!!
+    //  BOARD FUNCTIONS (Sohaib)
+
+    // Creates the 20x20 board in memory and sets every cell to 0 (road).
+    int** createBoard() {
+      int** board = new int*[ROWS];          // layer 1: ROWS row pointers
+
+    for (int r = 0; r < ROWS; r++) {
+        board[r] = new int[COLS];          // layer 2: one row of COLS ints
+
+        for (int c = 0; c < COLS; c++) {
+            board[r][c] = 0;               // 0 = road
+        }
+    }
+    return board;
+}
+//  BOARD FUNCTIONS (Sohaib)
+
+// Frees the board from memory: rows first, then the row-pointer array.
+void deleteBoard(int** board) {
+
+    for (int r = 0; r < ROWS; r++) {
+        delete[] board[r];      // frees row r (made with new int[COLS])
+    }
+    delete[] board;             // frees the row pointers (made with new int*[ROWS])
+}
+int** board = NULL;
+    
+// ==========Sohaib==================================================
 // ============================================================
 //  GameDisplay
 //
@@ -110,7 +145,6 @@ void moveDemoCar() {
 //  drawn earlier (like layers of paper).
 //
 //  To add new objects, call drawing functions from util.h here.
-// ============================================================
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
@@ -119,39 +153,48 @@ void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
 
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
-    DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
+    
+ 
+
+    //DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
 
     // --- Draw game objects ---
+    //Inserting the square white..........1
+    //DrawSquare(100, 100, 50, colors[WHITE]);
+    //Inserting the second square Red.....2
+    //DrawSquare(150, 100, 50, colors[RED]);
+
+
 
     // A red square near the bottom center (x=400, y=20, size=40)
-    DrawSquare(400, 20, 40, colors[RED]);
+    //DrawSquare(400, 20, 40, colors[RED]);
 
     // A green square in the middle area
-    DrawSquare(250, 250, 20, colors[GREEN]);
+    //DrawSquare(250, 250, 20, colors[GREEN]);
 
     // Display the player's score in the top-left area
-    DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
+    //DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
 
     // A triangle: three corner points, then a color
-    DrawTriangle(300, 450,   // vertex 1 (x1, y1)
-                 340, 450,   // vertex 2 (x2, y2)
-                 320, 490,   // vertex 3 (x3, y3)
-                 colors[MISTY_ROSE]);
+    //DrawTriangle(300, 450,   // vertex 1 (x1, y1)
+                 //340, 450,   // vertex 2 (x2, y2)
+                 //320, 490,   // vertex 3 (x3, y3)
+                 //colors[MISTY_ROSE];
 
     // A vertical line from (550, 50) to (550, 480) with thickness 10
-    DrawLine(550, 50, 550, 480, 10, colors[MISTY_ROSE]);
+    //DrawLine(550, 50, 550, 480, 10, colors[MISTY_ROSE]);
 
     // Three red circles in a row (like traffic lights or lives)
-    DrawCircle(50, 670, 10, colors[RED]);
-    DrawCircle(70, 670, 10, colors[RED]);
-    DrawCircle(90, 670, 10, colors[RED]);
+    //DrawCircle(50, 670, 10, colors[RED]);
+    //DrawCircle(70, 670, 10, colors[RED]);
+    //DrawCircle(90, 670, 10, colors[RED]);
 
     // Some rounded rectangles – (x, y, width, height, color, corner_radius)
-    DrawRoundRect(500, 200,  50, 100, colors[DARK_SEA_GREEN],   70);
-    DrawRoundRect(100, 200, 100,  50, colors[DARK_OLIVE_GREEN],  20);
-    DrawRoundRect(100, 100,  50, 100, colors[DARK_OLIVE_GREEN],  30);
-    DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
-    DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
+    //DrawRoundRect(500, 200,  50, 100, colors[DARK_SEA_GREEN],   70);
+    //DrawRoundRect(100, 200, 100,  50, colors[DARK_OLIVE_GREEN],  20);
+    //DrawRoundRect(100, 100,  50, 100, colors[DARK_OLIVE_GREEN],  30);
+    //DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
+    //DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
 
     // Draw the player's car
     drawCar();
@@ -184,6 +227,7 @@ void NonPrintableKeys(int key, int x, int y) {
     else if (key == GLUT_KEY_DOWN) {
         carY -= 10;         // move car down
     }
+    deleteBoard(board);
 
     glutPostRedisplay();    // redraw the screen after the key press
 }
@@ -316,7 +360,7 @@ int main(int argc, char* argv[]) {
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);  // use double-buffering for smooth animation
     glutInitWindowPosition(50, 50);                // position of the window on screen
     glutInitWindowSize(windowWidth, windowHeight); // size of the window in pixels
-    glutCreateWindow("Rush Hour - Department of Computing"); // window title bar text
+    glutCreateWindow("Rush Hour Drivers Sohaib and Maaz"); // window title bar text
     SetCanvasSize(windowWidth, windowHeight);      // set up the coordinate system
 
     // Tell the library which functions to call for each event:
@@ -331,6 +375,8 @@ int main(int argc, char* argv[]) {
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
     glutMainLoop();
+    board = createBoard();
+    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later
 
     return 0;
 }
