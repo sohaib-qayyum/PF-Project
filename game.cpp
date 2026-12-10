@@ -1,17 +1,23 @@
+
+/*
+    Institute of Space Technology, Islamabad
+    Department of Computing
+
+    Course: Programming Fundamentals (CS07)
+    Semester: Fall 2026
+    Project: Rush Hour
+
+    Group Members:
+
+    1. Name: Sohaib Qayyum
+       Registration No: 260201061
+
+    2. Name: Maaz Khan
+       Registration No: 260201104
+
+    Section: CS 07 B
+*/
 // ============================================================
-//  game.cpp  –  Rush Hour Game
-//  Department of Computing
-// PF project 
-//   Name Maaz khan & sohaib
-//  HOW TO BUILD AND RUN:
-//    1. bash install-libraries.sh   (only needed once)
-//    2. make
-//    3. ./game
-//
-//  This is the main file you will edit to build your game.
-//  Read the comments carefully – every section is explained.
-// ============================================================
-// checking
 
 #include "util.h"    // drawing helpers (DrawCircle, DrawSquare, etc.)
 #include <iostream>  // for cout / cin
@@ -59,6 +65,7 @@ bool movingLeft = true;
 //
 //  You do NOT need to change this function.
 // ============================================================
+
 void SetCanvasSize(int width, int height) {
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -109,6 +116,112 @@ void moveDemoCar() {
 }
 
 
+// ======================Sohaib======================================
+
+// constant for rows and coulmns
+const int ROWS = 20;
+const int COLS = 20;
+const int CELL_SIZE = 40;
+   // Adding Function for board!!!
+    //  BOARD FUNCTIONS (Sohaib)
+
+    // Creates the 20x20 board in memory and sets every cell to 0 (road).
+    int** createBoard() {
+      int** board = new int*[ROWS];          // layer 1: ROWS row pointers
+
+    for (int r = 0; r < ROWS; r++) {
+        board[r] = new int[COLS];          // layer 2: one row of COLS ints
+
+        for (int c = 0; c < COLS; c++) {
+            board[r][c] = 0;               // 0 = road
+        }
+    }
+    return board;
+}
+//  BOARD FUNCTIONS (Sohaib)
+
+// Frees the board from memory: rows first, then the row-pointer array.
+void deleteBoard(int** board) {
+
+    for (int r = 0; r < ROWS; r++) {
+        delete[] board[r];      // frees row r (made with new int[COLS])
+    }
+    delete[] board;             // frees the row pointers (made with new int*[ROWS])
+}
+
+int** board = NULL;
+int taxiRow = 0;
+int taxiCol = 0;
+
+float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
+float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
+float* taxiColor    = taxiYellow;     // the menu will switch this to taxiRed later.......
+// Board 20 x 20 == 400 cells in the board By ===Sohaib===
+// Converts a column number to the x position (left edge) of that cell.
+int cellX(int col) {
+    return col * CELL_SIZE;
+}
+
+// Converts a row number to the y position (bottom edge) of that cell.
+// Row 0 is the TOP of the board, but y = 0 is the BOTTOM of the window,
+// so the row number is flipped.
+int cellY(int row) {
+    return (ROWS - 1 - row) * CELL_SIZE;
+}
+
+// Marks every cell from (rowStart, colStart) to (rowEnd, colEnd) as a building (1).
+void placeBlock(int** board, int rowStart, int colStart, int rowEnd, int colEnd) {
+    for (int r = rowStart; r <= rowEnd; r++) {
+        for (int c = colStart; c <= colEnd; c++) {
+            board[r][c] = 1;
+        }
+    }
+}
+
+// Counts how many cells are buildings (used to check the 35% target).
+int countBuildings(int** board) {
+    int count = 0;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (board[r][c] == 1) {
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+// Maaz uses this before moving the taxi. Outside the board counts as not a road.
+bool isRoad(int row, int col) {
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) {
+        return false;                  // check bounds BEFORE reading board
+    }
+    return board[row][col] == 0;
+}
+
+
+// Draws all 400 cells. The colour comes from the board data:
+// 0 (road) is white, 1 (building) is black.
+void drawBoard(int** board) {
+    for (int row = 0; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+            if (board[row][col] == 0) {
+                DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[WHITE]);
+            } else {
+                DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[BLACK]);
+            }
+        }
+    }
+}
+    
+// Places the buildings. createBoard() already made every cell a road (0).
+void fillBoard(int** board) {
+    placeBlock(board, 2, 2, 3, 4);     // small block near the top-left
+    placeBlock(board, 2, 7, 6, 7);     // a vertical strip
+    placeBlock(board, 5, 10, 5, 15);   // a horizontal strip
+    // TODO: add more blocks from your own sketch
+}
+// ==========Sohaib==================================================
 // ============================================================
 //  GameDisplay
 //
@@ -119,54 +232,60 @@ void moveDemoCar() {
 //  drawn earlier (like layers of paper).
 //
 //  To add new objects, call drawing functions from util.h here.
-// ============================================================
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
     // All values are between 0.0 (dark) and 1.0 (bright).
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
+
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
+    drawBoard(board);      // board first, so everything else draws on top by sohaib
+
+    //DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
 
     // --- Draw game objects ---
+    //Inserting the square white..........1
+    //DrawSquare(100, 100, 50, colors[WHITE]);
+    //Inserting the second square Red.....2
+    //DrawSquare(150, 100, 50, colors[RED]);
 
     // A red square near the bottom center (x=400, y=20, size=40)
-    DrawSquare(400, 20, 40, colors[RED]);
+    //DrawSquare(400, 20, 40, colors[RED]);
 
     // A green square in the middle area
-    DrawSquare(250, 250, 20, colors[GREEN]);
+    //DrawSquare(250, 250, 20, colors[GREEN]);
 
     // Display the player's score in the top-left area
-    DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
+    //DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
 
     // A triangle: three corner points, then a color
-    DrawTriangle(300, 450,   // vertex 1 (x1, y1)
-                 340, 450,   // vertex 2 (x2, y2)
-                 320, 490,   // vertex 3 (x3, y3)
-                 colors[MISTY_ROSE]);
+    //DrawTriangle(300, 450,   // vertex 1 (x1, y1)
+                 //340, 450,   // vertex 2 (x2, y2)
+                 //320, 490,   // vertex 3 (x3, y3)
+                 //colors[MISTY_ROSE];
 
     // A vertical line from (550, 50) to (550, 480) with thickness 10
-    DrawLine(550, 50, 550, 480, 10, colors[MISTY_ROSE]);
+    //DrawLine(550, 50, 550, 480, 10, colors[MISTY_ROSE]);
 
     // Three red circles in a row (like traffic lights or lives)
-    DrawCircle(50, 670, 10, colors[RED]);
-    DrawCircle(70, 670, 10, colors[RED]);
-    DrawCircle(90, 670, 10, colors[RED]);
+    //DrawCircle(50, 670, 10, colors[RED]);
+    //DrawCircle(70, 670, 10, colors[RED]);
+    //DrawCircle(90, 670, 10, colors[RED]);
 
     // Some rounded rectangles – (x, y, width, height, color, corner_radius)
-    DrawRoundRect(500, 200,  50, 100, colors[DARK_SEA_GREEN],   70);
-    DrawRoundRect(100, 200, 100,  50, colors[DARK_OLIVE_GREEN],  20);
-    DrawRoundRect(100, 100,  50, 100, colors[DARK_OLIVE_GREEN],  30);
-    DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
-    DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
+    //DrawRoundRect(500, 200,  50, 100, colors[DARK_SEA_GREEN],   70);
+    //DrawRoundRect(100, 200, 100,  50, colors[DARK_OLIVE_GREEN],  20);
+    //DrawRoundRect(100, 100,  50, 100, colors[DARK_OLIVE_GREEN],  30);
+    //DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
+    //DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
 
-    // Draw the player's car
+    // Draw the player's car (on top of the board)
     drawCar();
 
     // Show everything on screen (do not remove this line)
     glutSwapBuffers();
 }
-
 
 // ============================================================
 //  NonPrintableKeys
@@ -211,8 +330,8 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
 
-    // Press Escape (ASCII 27) to close the game
-    if (key == 27) {
+     if (key == 27) {
+        deleteBoard(board);
         exit(0);
     }
 // printable keys updated (maaz-dev)
@@ -332,7 +451,7 @@ int main(int argc, char* argv[]) {
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);  // use double-buffering for smooth animation
     glutInitWindowPosition(50, 50);                // position of the window on screen
     glutInitWindowSize(windowWidth, windowHeight); // size of the window in pixels
-    glutCreateWindow("Rush Hour - Department of Computing"); // window title bar text
+    glutCreateWindow("Rush Hour Drivers Sohaib and Maaz"); // window title bar text
     SetCanvasSize(windowWidth, windowHeight);      // set up the coordinate system
 
     // Tell the library which functions to call for each event:
@@ -346,7 +465,10 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
+    board = createBoard();
+    fillBoard(board);
+    cout << "Buildings: " << countBuildings(board) << endl;   // aim for about 140
     glutMainLoop();
-
     return 0;
+
 }
