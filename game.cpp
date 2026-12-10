@@ -193,7 +193,57 @@ bool isRoad(int row, int col) {
     }
     return board[row][col] == 0;
 }
+//=================Sohaib======================
+// Makes a bool grid the same size as the board, every cell false.
+bool** createVisited() {
+    bool** visited = new bool*[ROWS];
+    for (int r = 0; r < ROWS; r++) {
+        visited[r] = new bool[COLS];
+        for (int c = 0; c < COLS; c++) {
+            visited[r][c] = false;
+        }
+    }
+    return visited;
+}
 
+// Frees the visited grid: rows first, then the row-pointer array.
+void deleteVisited(bool** visited) {
+    for (int r = 0; r < ROWS; r++) {
+        delete[] visited[r];
+    }
+    delete[] visited;
+}
+
+// Marks every road cell reachable from (row, col).
+// isRoad() already returns false outside the board, so no extra bounds check.
+void floodFill(int row, int col, bool** visited) {
+    if (!isRoad(row, col)) return;      // building or outside the board
+    if (visited[row][col]) return;      // already counted
+
+    visited[row][col] = true;
+
+    floodFill(row - 1, col, visited);   // up
+    floodFill(row + 1, col, visited);   // down
+    floodFill(row, col - 1, visited);   // left
+    floodFill(row, col + 1, visited);   // right
+}
+
+// True if every road cell can be reached from (0, 0).
+bool allRoadsConnected() {
+    bool** visited = createVisited();
+    floodFill(0, 0, visited);
+
+    int reached = 0;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (visited[r][c]) reached++;
+        }
+    }
+    deleteVisited(visited);
+
+    int totalRoads = ROWS * COLS - countBuildings(board);
+    return reached == totalRoads;
+}
 
 // Draws all 400 cells. The colour comes from the board data:
 // 0 (road) is white, 1 (building) is black.
@@ -209,12 +259,33 @@ void drawBoard(int** board) {
     }
 }
     
+//================Sohaib Khan===================================
 // Places the buildings. createBoard() already made every cell a road (0).
+// Each line is one block: (rowStart, colStart) to (rowEnd, colEnd).
 void fillBoard(int** board) {
-    placeBlock(board, 2, 2, 3, 4);     // small block near the top-left
-    placeBlock(board, 2, 7, 6, 7);     // a vertical strip
-    placeBlock(board, 5, 10, 5, 15);   // a horizontal strip
-    // TODO: add more blocks from your own sketch
+    // Row of blocks 1 (rows 2-4)
+    placeBlock(board, 2, 2, 4, 4);
+    placeBlock(board, 2, 6, 4, 9);
+    placeBlock(board, 2, 11, 4, 14);
+    placeBlock(board, 2, 16, 4, 17);
+
+    // Row of blocks 2 (rows 6-9), with a small block in the middle plaza
+    placeBlock(board, 6, 2, 9, 4);
+    placeBlock(board, 7, 7, 8, 8);
+    placeBlock(board, 6, 11, 9, 14);
+    placeBlock(board, 6, 16, 9, 17);
+
+    // Row of blocks 3 (rows 11-14), with a small block in the second plaza
+    placeBlock(board, 11, 2, 14, 4);
+    placeBlock(board, 11, 6, 14, 9);
+    placeBlock(board, 12, 12, 13, 13);
+    placeBlock(board, 11, 16, 14, 17);
+
+    // Row of blocks 4 (rows 16-17)
+    placeBlock(board, 16, 2, 17, 4);
+    placeBlock(board, 16, 6, 17, 9);
+    placeBlock(board, 16, 11, 17, 14);
+    placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
 // ============================================================
@@ -460,9 +531,14 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
-    board = createBoard();
+   board = createBoard();
     fillBoard(board);
-    cout << "Buildings: " << countBuildings(board) << endl;   // aim for about 140
+    cout << "Buildings: " << countBuildings(board) << endl;
+    if (allRoadsConnected()) {
+    cout << "All roads connected" << endl;
+    } else {
+    cout << "WARNING: some roads are cut off" << endl;
+    }
     glutMainLoop();
     return 0;
 
