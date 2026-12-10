@@ -73,6 +73,7 @@ void SetCanvasSize(int width, int height) {
 //  To change the car's appearance, modify what's inside here.
 // ============================================================
 void drawCar() {
+
     DrawSquare(carX, carY, 20, colors[WHITE]);
 }
 
@@ -136,6 +137,10 @@ void deleteBoard(int** board) {
 int** board = NULL;
 int taxiRow = 0;
 int taxiCol = 0;
+
+float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
+float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
+float* taxiColor    = taxiYellow;     // the menu will switch this to taxiRed later.......
 // Board 20 x 20 == 400 cells in the board By ===Sohaib===
 // Converts a column number to the x position (left edge) of that cell.
 int cellX(int col) {
@@ -149,11 +154,43 @@ int cellY(int row) {
     return (ROWS - 1 - row) * CELL_SIZE;
 }
 
-// Draws all 400 cells. Checkerboard for now, just to test positions.
+// Marks every cell from (rowStart, colStart) to (rowEnd, colEnd) as a building (1).
+void placeBlock(int** board, int rowStart, int colStart, int rowEnd, int colEnd) {
+    for (int r = rowStart; r <= rowEnd; r++) {
+        for (int c = colStart; c <= colEnd; c++) {
+            board[r][c] = 1;
+        }
+    }
+}
+
+// Counts how many cells are buildings (used to check the 35% target).
+int countBuildings(int** board) {
+    int count = 0;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (board[r][c] == 1) {
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+// Maaz uses this before moving the taxi. Outside the board counts as not a road.
+bool isRoad(int row, int col) {
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) {
+        return false;                  // check bounds BEFORE reading board
+    }
+    return board[row][col] == 0;
+}
+
+
+// Draws all 400 cells. The colour comes from the board data:
+// 0 (road) is white, 1 (building) is black.
 void drawBoard(int** board) {
     for (int row = 0; row < ROWS; row++) {
         for (int col = 0; col < COLS; col++) {
-            if ((row + col) % 2 == 0) {
+            if (board[row][col] == 0) {
                 DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[WHITE]);
             } else {
                 DrawSquare(cellX(col), cellY(row), CELL_SIZE, colors[BLACK]);
@@ -162,6 +199,13 @@ void drawBoard(int** board) {
     }
 }
     
+// Places the buildings. createBoard() already made every cell a road (0).
+void fillBoard(int** board) {
+    placeBlock(board, 2, 2, 3, 4);     // small block near the top-left
+    placeBlock(board, 2, 7, 6, 7);     // a vertical strip
+    placeBlock(board, 5, 10, 5, 15);   // a horizontal strip
+    // TODO: add more blocks from your own sketch
+}
 // ==========Sohaib==================================================
 // ============================================================
 //  GameDisplay
@@ -402,8 +446,8 @@ int main(int argc, char* argv[]) {
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
     board = createBoard();
-    cout << board[0][0] << " " << board[ROWS - 1][COLS - 1] << endl;   // test print, remove later i will remove it later
-
+    fillBoard(board);
+    cout << "Buildings: " << countBuildings(board) << endl;   // aim for about 140
     glutMainLoop();
     return 0;
 
