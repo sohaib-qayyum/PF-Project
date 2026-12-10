@@ -118,10 +118,7 @@ void moveDemoCar() {
 
 // ======================Sohaib======================================
 
-// constant for rows and coulmns
-const int ROWS = 20;
-const int COLS = 20;
-const int CELL_SIZE = 40;
+
    // Adding Function for board!!!
     //  BOARD FUNCTIONS (Sohaib)
 
@@ -150,8 +147,6 @@ void deleteBoard(int** board) {
 }
 
 int** board = NULL;
-int taxiRow = 0;
-int taxiCol = 0;
 
 float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
