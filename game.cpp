@@ -39,7 +39,15 @@ using namespace std;
 int carX = 400;
 int carY = 400;
 // ==================== update global variable (maaz-dev) ====================
+const int ROWS = 20;
+const int COLS = 20;
+const int CELL_SIZE = 40;
 
+int taxiRow = 0;   // Top row (0 to 19)
+int taxiCol = 0;   // Left column (0 to 19)
+float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
+float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
+float* taxiColor    = taxiYellow;
 // ===================== global varialble END =====================
 
 // The player's score (increases as the game progresses).
@@ -105,10 +113,7 @@ void moveDemoCar() {
 
 // ======================Sohaib======================================
 
-// constant for rows and coulmns
-const int ROWS = 20;
-const int COLS = 20;
-const int CELL_SIZE = 40;
+
    // Adding Function for board!!!
     //  BOARD FUNCTIONS (Sohaib)
 
@@ -137,12 +142,8 @@ void deleteBoard(int** board) {
 }
 
 int** board = NULL;
-int taxiRow = 0;
-int taxiCol = 0;
 
-float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
-float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
-float* taxiColor    = taxiYellow;     // the menu will switch this to taxiRed later.......
+
 // Board 20 x 20 == 400 cells in the board By ===Sohaib===
 // Converts a column number to the x position (left edge) of that cell.
 int cellX(int col) {
@@ -156,6 +157,18 @@ int cellY(int row) {
     return (ROWS - 1 - row) * CELL_SIZE;
 }
 
+// Taxi By Sohaib
+
+// Draws the taxi inside its cell: a body and two wheels.
+ void drawTaxi() {
+    int x = cellX(taxiCol);     // left edge of the taxi's cell
+    int y = cellY(taxiRow);     // bottom edge of the taxi's cell
+
+    DrawRectangle(x + 4, y + 10, 32, 18, taxiColor);    // body
+
+    DrawCircle(x + 12, y + 10, 5, colors[BLACK]);       // left wheel
+    DrawCircle(x + 28, y + 10, 5, colors[BLACK]);       // right wheel
+ }
 // Marks every cell from (rowStart, colStart) to (rowEnd, colEnd) as a building (1).
 void placeBlock(int** board, int rowStart, int colStart, int rowEnd, int colEnd) {
     for (int r = rowStart; r <= rowEnd; r++) {
@@ -185,7 +198,57 @@ bool isRoad(int row, int col) {
     }
     return board[row][col] == 0;
 }
+//=================Sohaib======================
+// Makes a bool grid the same size as the board, every cell false.
+bool** createVisited() {
+    bool** visited = new bool*[ROWS];
+    for (int r = 0; r < ROWS; r++) {
+        visited[r] = new bool[COLS];
+        for (int c = 0; c < COLS; c++) {
+            visited[r][c] = false;
+        }
+    }
+    return visited;
+}
 
+// Frees the visited grid: rows first, then the row-pointer array.
+void deleteVisited(bool** visited) {
+    for (int r = 0; r < ROWS; r++) {
+        delete[] visited[r];
+    }
+    delete[] visited;
+}
+
+// Marks every road cell reachable from (row, col).
+// isRoad() already returns false outside the board, so no extra bounds check.
+void floodFill(int row, int col, bool** visited) {
+    if (!isRoad(row, col)) return;      // building or outside the board
+    if (visited[row][col]) return;      // already counted
+
+    visited[row][col] = true;
+
+    floodFill(row - 1, col, visited);   // up
+    floodFill(row + 1, col, visited);   // down
+    floodFill(row, col - 1, visited);   // left
+    floodFill(row, col + 1, visited);   // right
+}
+
+// True if every road cell can be reached from (0, 0).
+bool allRoadsConnected() {
+    bool** visited = createVisited();
+    floodFill(0, 0, visited);
+
+    int reached = 0;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (visited[r][c]) reached++;
+        }
+    }
+    deleteVisited(visited);
+
+    int totalRoads = ROWS * COLS - countBuildings(board);
+    return reached == totalRoads;
+}
 
 // Draws all 400 cells. The colour comes from the board data:
 // 0 (road) is white, 1 (building) is black.
@@ -201,12 +264,33 @@ void drawBoard(int** board) {
     }
 }
     
+//================Sohaib Khan===================================
 // Places the buildings. createBoard() already made every cell a road (0).
+// Each line is one block: (rowStart, colStart) to (rowEnd, colEnd).
 void fillBoard(int** board) {
-    placeBlock(board, 2, 2, 3, 4);     // small block near the top-left
-    placeBlock(board, 2, 7, 6, 7);     // a vertical strip
-    placeBlock(board, 5, 10, 5, 15);   // a horizontal strip
-    // TODO: add more blocks from your own sketch
+    // Row of blocks 1 (rows 2-4)
+    placeBlock(board, 2, 2, 4, 4);
+    placeBlock(board, 2, 6, 4, 9);
+    placeBlock(board, 2, 11, 4, 14);
+    placeBlock(board, 2, 16, 4, 17);
+
+    // Row of blocks 2 (rows 6-9), with a small block in the middle plaza
+    placeBlock(board, 6, 2, 9, 4);
+    placeBlock(board, 7, 7, 8, 8);
+    placeBlock(board, 6, 11, 9, 14);
+    placeBlock(board, 6, 16, 9, 17);
+
+    // Row of blocks 3 (rows 11-14), with a small block in the second plaza
+    placeBlock(board, 11, 2, 14, 4);
+    placeBlock(board, 11, 6, 14, 9);
+    placeBlock(board, 12, 12, 13, 13);
+    placeBlock(board, 11, 16, 14, 17);
+
+    // Row of blocks 4 (rows 16-17)
+    placeBlock(board, 16, 2, 17, 4);
+    placeBlock(board, 16, 6, 17, 9);
+    placeBlock(board, 16, 11, 17, 14);
+    placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
 // ============================================================
@@ -228,58 +312,13 @@ void drawCar() {
 //
 //  To add new objects, call drawing functions from util.h here.
 void GameDisplay() {
-
-    // --- Set background color (Red, Green, Blue, Alpha) ---
-    // All values are between 0.0 (dark) and 1.0 (bright).
-    // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
+    glClear(GL_COLOR_BUFFER_BIT);
 
-    glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
-    drawBoard(board);      // board first, so everything else draws on top by sohaib
+    drawBoard(board);      // board first
+    drawTaxi();            // taxi on top of the board
 
-    //DrawSquare(0, 0, 50, colors[WHITE]);// Added BY SQ
-
-    // --- Draw game objects ---
-    //Inserting the square white..........1
-    //DrawSquare(100, 100, 50, colors[WHITE]);
-    //Inserting the second square Red.....2
-    //DrawSquare(150, 100, 50, colors[RED]);
-
-    // A red square near the bottom center (x=400, y=20, size=40)
-    //DrawSquare(400, 20, 40, colors[RED]);
-
-    // A green square in the middle area
-    //DrawSquare(250, 250, 20, colors[GREEN]);
-
-    // Display the player's score in the top-left area
-    //DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
-
-    // A triangle: three corner points, then a color
-    //DrawTriangle(300, 450,   // vertex 1 (x1, y1)
-                 //340, 450,   // vertex 2 (x2, y2)
-                 //320, 490,   // vertex 3 (x3, y3)
-                 //colors[MISTY_ROSE];
-
-    // A vertical line from (550, 50) to (550, 480) with thickness 10
-    //DrawLine(550, 50, 550, 480, 10, colors[MISTY_ROSE]);
-
-    // Three red circles in a row (like traffic lights or lives)
-    //DrawCircle(50, 670, 10, colors[RED]);
-    //DrawCircle(70, 670, 10, colors[RED]);
-    //DrawCircle(90, 670, 10, colors[RED]);
-
-    // Some rounded rectangles – (x, y, width, height, color, corner_radius)
-    //DrawRoundRect(500, 200,  50, 100, colors[DARK_SEA_GREEN],   70);
-    //DrawRoundRect(100, 200, 100,  50, colors[DARK_OLIVE_GREEN],  20);
-    //DrawRoundRect(100, 100,  50, 100, colors[DARK_OLIVE_GREEN],  30);
-    //DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
-    //DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
-
-    // Draw the player's car (on top of the board)
-    drawCar();
-
-    // Show everything on screen (do not remove this line)
-    glutSwapBuffers();
+    glutSwapBuffers();     // once, at the very end
 }
 
 // ============================================================
@@ -294,32 +333,31 @@ void GameDisplay() {
 // non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
 
-    int newRow = taxiRow;
+    int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
 
     if (key == GLUT_KEY_LEFT) {
-        newCol--;
+        newCol = taxiCol - 1;
     }
     else if (key == GLUT_KEY_RIGHT) {
-        newCol++;
+        newCol = taxiCol + 1;
     }
     else if (key == GLUT_KEY_UP) {
-        newRow--;
+        newRow = taxiRow - 1;   // row 0 is the top, so up lowers the row
     }
     else if (key == GLUT_KEY_DOWN) {
-        newRow++;
+        newRow = taxiRow + 1;
     }
 
+    // Move only if the new cell is a road inside the board.
     if (isRoad(newRow, newCol)) {
         taxiRow = newRow;
         taxiCol = newCol;
-        cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
-    }
-    else {
-        cout << "Blocked (Building or Edge) at Row: " << newRow << ", Col: " << newCol << endl;
     }
 
-    glutPostRedisplay();    // redraw the screen after the key press
+    cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
+
+    glutPostRedisplay();
 }
     // ===================== nonprintablekeys function END =====================
 
@@ -469,9 +507,14 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
-    board = createBoard();
+   board = createBoard();
     fillBoard(board);
-    cout << "Buildings: " << countBuildings(board) << endl;   // aim for about 140
+    cout << "Buildings: " << countBuildings(board) << endl;
+    if (allRoadsConnected()) {
+    cout << "All roads connected" << endl;
+    } else {
+    cout << "WARNING: some roads are cut off" << endl;
+    }
     glutMainLoop();
     return 0;
 
