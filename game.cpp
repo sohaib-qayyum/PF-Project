@@ -39,12 +39,7 @@ using namespace std;
 int carX = 400;
 int carY = 400;
 // ==================== update global variable (maaz-dev) ====================
-const int ROWS = 20;
-const int COLS = 20;
-const int CELL_SIZE = 40;
 
-int taxiRow = 0;   // Top row (0 to 19)
-int taxiCol = 0;   // Left column (0 to 19)
 // ===================== global varialble END =====================
 
 // The player's score (increases as the game progresses).
@@ -84,15 +79,7 @@ void SetCanvasSize(int width, int height) {
 // we use another function instead of this void drawCar() {
 //     // DrawSquare(carX, carY, 20, colors[WHITE]);
 // }
-    // ==================== update the drawcar function (maaz-dev) ====================
-void drawCar() {
 
-    int pixelX = taxiCol * CELL_SIZE;
-    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
-    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
-
-}
-    // ===================== drawcar function END =====================
 // ============================================================
 //  moveDemoCar
 //
@@ -224,7 +211,15 @@ void fillBoard(int** board) {
 // ==========Sohaib==================================================
 // ============================================================
 //  GameDisplay
-//
+//// ==================== update the drawcar function (maaz-dev) ====================
+void drawCar() {
+
+    int pixelX = taxiCol * CELL_SIZE;
+    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
+    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
+
+}
+    // ===================== drawcar function END =====================
 //  This function is called automatically every frame to draw
 //  everything on screen.
 //
@@ -296,24 +291,33 @@ void GameDisplay() {
 //  key  -> which key was pressed (e.g. GLUT_KEY_LEFT)
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
-// non-printablekeys has been updated (maaz-dev)
+// non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
 
+    int newRow = taxiRow;
+    int newCol = taxiCol;
+
     if (key == GLUT_KEY_LEFT) {
-        taxiCol--;
+        newCol--;
     }
     else if (key == GLUT_KEY_RIGHT) {
-        taxiCol++;
+        newCol++;
     }
     else if (key == GLUT_KEY_UP) {
-        taxiRow--;
+        newRow--;
     }
     else if (key == GLUT_KEY_DOWN) {
-        taxiRow++;
+        newRow++;
     }
 
-    cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
-
+    if (isRoad(newRow, newCol)) {
+        taxiRow = newRow;
+        taxiCol = newCol;
+        cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
+    }
+    else {
+        cout << "Blocked (Building or Edge) at Row: " << newRow << ", Col: " << newCol << endl;
+    }
 
     glutPostRedisplay();    // redraw the screen after the key press
 }
