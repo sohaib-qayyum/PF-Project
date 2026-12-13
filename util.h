@@ -1,3 +1,23 @@
+/*
+    Institute of Space Technology, Islamabad
+    Department of Computing
+
+    Course: Programming Fundamentals (CS07)
+    Semester: Fall 2026
+    Project: Rush Hour
+
+    Group Members:
+
+    1. Name: Sohaib Qayyum
+       Registration No: 260201061
+
+    2. Name: Maaz Khan
+       Registration No: 260201104
+
+    Section: CS 07 B
+*/
+
+
 // ============================================================
 //  util.h  –  Drawing Utility Library
 //  Department of Computing
