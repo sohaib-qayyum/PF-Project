@@ -87,15 +87,7 @@ void SetCanvasSize(int width, int height) {
 // we use another function instead of this void drawCar() {
 //     // DrawSquare(carX, carY, 20, colors[WHITE]);
 // }
-    // ==================== update the drawcar function (maaz-dev) ====================
-void drawCar() {
 
-    int pixelX = taxiCol * CELL_SIZE;
-    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
-    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
-
-}
-    // ===================== drawcar function END =====================
 // ============================================================
 //  moveDemoCar
 //
@@ -303,7 +295,15 @@ void fillBoard(int** board) {
 // ==========Sohaib==================================================
 // ============================================================
 //  GameDisplay
-//
+//// ==================== update the drawcar function (maaz-dev) ====================
+void drawCar() {
+
+    int pixelX = taxiCol * CELL_SIZE;
+    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
+    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
+
+}
+    // ===================== drawcar function END =====================
 //  This function is called automatically every frame to draw
 //  everything on screen.
 //
@@ -330,7 +330,7 @@ void GameDisplay() {
 //  key  -> which key was pressed (e.g. GLUT_KEY_LEFT)
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
-// non-printablekeys has been updated (maaz-dev)
+// non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
 
     int newRow = taxiRow;       // start from the current cell
