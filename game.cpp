@@ -507,14 +507,21 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
-   board = createBoard();
+    board = createBoard();
     fillBoard(board);
-    cout << "Buildings: " << countBuildings(board) << endl;
     if (allRoadsConnected()) {
-    cout << "All roads connected" << endl;
+        cout << "All roads connected" << endl;
     } else {
-    cout << "WARNING: some roads are cut off" << endl;
+        cout << "WARNING: some roads are cut off" << endl;
     }
+    
+    for (int r = 0; r < ROWS; r++) {
+    for (int c = 0; c < COLS; c++) {
+        cout << isRoad(r, c);
+    }
+    cout << endl;
+    }
+    cout << isRoad(-1, 0) << isRoad(20, 5) << isRoad(5, 20) << isRoad(5, -1) << endl;
     glutMainLoop();
     return 0;
 
