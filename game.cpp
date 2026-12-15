@@ -23,7 +23,7 @@
 #include <iostream>  // for cout / cin
 #include <string>    // for string
 #include <cmath>     // for cos, sin, sqrt, etc.
-
+#include <cstdlib>   // for rand()
 using namespace std;
 
 
@@ -45,6 +45,13 @@ const int CELL_SIZE = 40;
 
 int taxiRow = 0;   // Top row (0 to 19)
 int taxiCol = 0;   // Left column (0 to 19)
+
+//Passenger var by sohaib
+int passengerRow = 0;
+int passengerCol = 0;
+bool passengerActive = false;
+
+
 float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
 float* taxiColor    = taxiYellow;
@@ -198,6 +205,29 @@ bool isRoad(int row, int col) {
     }
     return board[row][col] == 0;
 }
+//Puts the pessanger in random place on the road. Sohaib on  15/12/2026
+// Puts the passenger on a random road cell that is not the taxi's cell.
+void spawnPassenger() {
+    int row, col;
+
+    do {
+        row = rand() % ROWS;    // random row 0 to 19
+        col = rand() % COLS;    // random column 0 to 19
+    } while (!isRoad(row, col) || (row == taxiRow && col == taxiCol));
+    // repeat while the cell is a building OR it is the taxi's cell
+
+    passengerRow = row;
+    passengerCol = col;
+    passengerActive = true;
+}
+
+// Draws the passenger as a small circle in the middle of its cell.
+void drawPassenger() {
+    int x = cellX(passengerCol) + CELL_SIZE / 2;   // centre of the cell
+    int y = cellY(passengerRow) + CELL_SIZE / 2;
+
+    DrawCircle(x, y, 8, colors[RED]);
+}
 //=================Sohaib======================
 // Makes a bool grid the same size as the board, every cell false.
 bool** createVisited() {
@@ -316,6 +346,10 @@ void GameDisplay() {
     glClear(GL_COLOR_BUFFER_BIT);
 
     drawBoard(board);      // board first
+    
+    if (passengerActive) {
+        drawPassenger();       // passenger above the board
+    }
     drawTaxi();            // taxi on top of the board
 
     glutSwapBuffers();     // once, at the very end
@@ -507,14 +541,24 @@ int main(int argc, char* argv[]) {
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
-   board = createBoard();
+    board = createBoard();
     fillBoard(board);
-    cout << "Buildings: " << countBuildings(board) << endl;
     if (allRoadsConnected()) {
-    cout << "All roads connected" << endl;
+        cout << "All roads connected" << endl;
     } else {
-    cout << "WARNING: some roads are cut off" << endl;
+        cout << "WARNING: some roads are cut off" << endl;
     }
+    
+    for (int r = 0; r < ROWS; r++) {
+    for (int c = 0; c < COLS; c++) {
+        cout << isRoad(r, c);
+    }
+    cout << endl;
+    }
+        board = createBoard();
+    fillBoard(board);
+    spawnPassenger();          // new: board must exist before this
+    cout << isRoad(-1, 0) << isRoad(20, 5) << isRoad(5, 20) << isRoad(5, -1) << endl;
     glutMainLoop();
     return 0;
 
