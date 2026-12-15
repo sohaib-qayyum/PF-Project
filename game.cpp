@@ -56,7 +56,11 @@ float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
 float* taxiColor    = taxiYellow;
 // ===================== global varialble END =====================
-
+// ==================== MAAZ WEEK 2: PASSENGER & DESTINATION ====================
+bool hasPassenger = false;   
+int destRow = 0;             
+int destCol = 0;            
+// ===================== MAAZ WEEK 2 =====================
 // The player's score (increases as the game progresses).
 int score = 0;
 
@@ -323,7 +327,34 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
-// ============================================================
+// ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
+// Random road cell par green destination banata hai (taxi ki current cell se alag)
+void spawnDestination() {
+    int r, c;
+    do {
+        r = rand() % ROWS;
+        c = rand() % COLS;
+    } while (!isRoad(r, c) || (r == taxiRow && c == taxiCol));
+
+    destRow = r;
+    destCol = c;
+}
+
+// Green destination cell draw karta hai
+void drawDestination() {
+    DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
+}
+
+// Right side panel (x = 820) par live Score aur Status dikhata hai
+void drawHUD() {
+    DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
+    if (hasPassenger) {
+        DrawString(820, 720, "Status: Drop at GREEN", colors[GREEN]);
+    } else {
+        DrawString(820, 720, "Status: Pick RED", colors[YELLOW]);
+    }
+}
+// ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
 //// ==================== update the drawcar function (maaz-dev) ====================
 void drawCar() {
@@ -340,17 +371,26 @@ void drawCar() {
 //  ORDER MATTERS: things drawn later appear on top of things
 //  drawn earlier (like layers of paper).
 //
-//  To add new objects, call drawing functions from util.h here.
 void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
 
     drawBoard(board);      // board first
-    
+
+    // ==================== MAAZ WEEK 2 DISPLAY ====================
+    if (hasPassenger) {
+        drawDestination(); // green destination taxi ke neeche draw ho
+    }
+    // ===================== MAAZ WEEK 2 DISPLAY END ===============
+
     if (passengerActive) {
         drawPassenger();       // passenger above the board
     }
     drawTaxi();            // taxi on top of the board
+
+    // ==================== MAAZ WEEK 2 HUD ====================
+    drawHUD();             // score aur status right side par
+    // ===================== MAAZ WEEK 2 HUD END ===============
 
     glutSwapBuffers();     // once, at the very end
 }
@@ -415,11 +455,37 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
     }
-     if(key == ' ')
-     {
-    
-    cout << "PrintableKey: Spacebar pressed!" << endl;
+     // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
+    if (key == ' ') {
+        // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
+        if (!hasPassenger && passengerActive) {
+            int rowDiff = abs(taxiRow - passengerRow);
+            int colDiff = abs(taxiCol - passengerCol);
+
+            // Taxi passenger ke upar ho ya bilkul saath wale cell (1 step) par ho
+            if (rowDiff + colDiff <= 1) {
+                passengerActive = false;
+                hasPassenger = true;
+                spawnDestination();
+                cout << "Passenger Picked Up! Destination -> Row: "
+                     << destRow << ", Col: " << destCol << endl;
+            } else {
+                cout << "Too far from passenger to pick up!" << endl;
+            }
+        }
+        // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
+        else if (hasPassenger) {
+            if (taxiRow == destRow && taxiCol == destCol) {
+                hasPassenger = false;
+                score += 10;
+                cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
+                spawnPassenger();   // agla passenger road par spawn karo
+            } else {
+                cout << "Drive to the GREEN cell to drop off!" << endl;
+            }
+        }
     }
+    // ===================== MAAZ WEEK 2 SPACEBAR END =====================
      
     glutPostRedisplay();    // redraw the screen after the key press
 }
