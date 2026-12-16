@@ -51,6 +51,10 @@ int passengerRow = 0;
 int passengerCol = 0;
 bool passengerActive = false;
 
+const int MAX_OBSTACLES = 5;
+int obstacleRow[MAX_OBSTACLES];
+int obstacleCol[MAX_OBSTACLES];
+int obstacleCount = 0;
 
 float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
@@ -228,6 +232,46 @@ void drawPassenger() {
 
     DrawCircle(x, y, 8, colors[RED]);
 }
+// Sohaib Qayyum
+
+// True if there is already an obstacle on this cell.
+bool isObstacle(int row, int col) {
+    for (int i = 0; i < obstacleCount; i++) {
+        if (obstacleRow[i] == row && obstacleCol[i] == col) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Places MAX_OBSTACLES obstacles on random road cells.
+// Must be called AFTER the board and the passenger exist.
+void spawnObstacles() {
+    obstacleCount = 0;
+
+    while (obstacleCount < MAX_OBSTACLES) {
+        int row = rand() % ROWS;
+        int col = rand() % COLS;
+
+        bool onTaxi      = (row == taxiRow && col == taxiCol);
+        bool onPassenger = (passengerActive && row == passengerRow && col == passengerCol);
+
+        if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
+            obstacleRow[obstacleCount] = row;
+            obstacleCol[obstacleCount] = col;
+            obstacleCount++;          // only count it once it is saved
+        }
+    }
+}
+
+// Draws every obstacle as a square inside its cell.
+void drawObstacles() {
+    for (int i = 0; i < obstacleCount; i++) {
+        int x = cellX(obstacleCol[i]);
+        int y = cellY(obstacleRow[i]);
+        DrawSquare(x + 8, y + 8, CELL_SIZE - 16, colors[ORANGE]);
+    }
+}
 //=================Sohaib======================
 // Makes a bool grid the same size as the board, every cell false.
 bool** createVisited() {
@@ -322,9 +366,7 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 11, 17, 14);
     placeBlock(board, 16, 16, 17, 17);
 }
-// ==========Sohaib==================================================
-// ============================================================
-//  GameDisplay
+
 //// ==================== update the drawcar function (maaz-dev) ====================
 void drawCar() {
 
@@ -345,14 +387,17 @@ void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    drawBoard(board);      // board first
-    
-    if (passengerActive) {
-        drawPassenger();       // passenger above the board
-    }
-    drawTaxi();            // taxi on top of the board
+    drawBoard(board);          // board first
 
-    glutSwapBuffers();     // once, at the very end
+    drawObstacles();           // obstacles above the board
+
+    if (passengerActive) {
+        drawPassenger();       // passenger above the obstacles
+    }
+
+    drawTaxi();                // taxi on top
+
+    glutSwapBuffers();
 }
 
 // ============================================================
@@ -557,8 +602,10 @@ int main(int argc, char* argv[]) {
     }
         board = createBoard();
     fillBoard(board);
-    spawnPassenger();          // new: board must exist before this
-    cout << isRoad(-1, 0) << isRoad(20, 5) << isRoad(5, 20) << isRoad(5, -1) << endl;
+    spawnPassenger();         // new: board must exist before this
+        board = createBoard();
+    fillBoard(board);
+    spawnObstacles();          // new: passenger must exist before this
     glutMainLoop();
     return 0;
 
