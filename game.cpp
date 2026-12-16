@@ -62,7 +62,14 @@ float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
 float* taxiColor    = taxiYellow;
 // ===================== global varialble END =====================
-
+// ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
+bool hasPassenger = false;   
+int destRow = 0;             
+int destCol = 0;  
+int timeLeft = 180;        
+int timerTicks = 0;         
+bool gameOver = false;               
+// ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
 
@@ -417,7 +424,6 @@ void drawCar() {
 //  ORDER MATTERS: things drawn later appear on top of things
 //  drawn earlier (like layers of paper).
 //
-//  To add new objects, call drawing functions from util.h here.
 void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -449,6 +455,7 @@ void GameDisplay() {
 // ============================================================
 // non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
+    if (gameOver) return;
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -493,16 +500,43 @@ void PrintableKeys(unsigned char key, int x, int y) {
         deleteBoard(board);
         exit(0);
     }
+    if (gameOver) return;
 // printable keys updated (maaz-dev)
     // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
     }
-     if(key == ' ')
-     {
-    
-    cout << "PrintableKey: Spacebar pressed!" << endl;
+     // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
+    if (key == ' ') {
+        // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
+        if (!hasPassenger && passengerActive) {
+            int rowDiff = abs(taxiRow - passengerRow);
+            int colDiff = abs(taxiCol - passengerCol);
+
+            // Taxi passenger ke upar ho ya bilkul saath wale cell (1 step) par ho
+            if (rowDiff + colDiff <= 1) {
+                passengerActive = false;
+                hasPassenger = true;
+                spawnDestination();
+                cout << "Passenger Picked Up! Destination -> Row: "
+                     << destRow << ", Col: " << destCol << endl;
+            } else {
+                cout << "Too far from passenger to pick up!" << endl;
+            }
+        }
+        // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
+        else if (hasPassenger) {
+            if (taxiRow == destRow && taxiCol == destCol) {
+                hasPassenger = false;
+                score += 10;
+                cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
+                spawnPassenger();   // agla passenger road par spawn karo
+            } else {
+                cout << "Drive to the GREEN cell to drop off!" << endl;
+            }
+        }
     }
+    // ===================== MAAZ WEEK 2 SPACEBAR END =====================
      
     glutPostRedisplay();    // redraw the screen after the key press
 }
@@ -527,6 +561,22 @@ void Timer(int unused) {
 
     // Move the demo car back and forth automatically
     moveDemoCar();
+
+    // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
+    if (!gameOver) {
+        timerTicks++;
+        if (timerTicks >= 10) {       // 10 * 100ms = 1 second
+            timerTicks = 0;
+            if (timeLeft > 0) {
+                timeLeft--;
+            }
+            if (timeLeft == 0) {
+                gameOver = true;
+                cout << "Time Up! Final Score: " << score << endl;
+            }
+        }
+    }
+    // ===================== MAAZ WEEK 2 TIMER END =====================
 
     // Schedule the next Timer call (100 ms = 0.1 seconds from now)
     glutTimerFunc(100, Timer, 0);
