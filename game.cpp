@@ -62,7 +62,11 @@ int destRow = 0;
 int destCol = 0;  
 int timeLeft = 180;        
 int timerTicks = 0;         
-bool gameOver = false;               
+bool gameOver = false;     
+int gameState = 0;           // 0 = Start Menu, 1 = Playing
+int menuStep = 0;            // 0 = Select Taxi Color, 1 = Enter Player Name
+string playerName = "";      // Player ka naam
+bool isYellowTaxi = true;    // true = Yellow, false = Red          
 // ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
@@ -348,7 +352,26 @@ void drawDestination() {
     DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
 }
 
-// Right side panel (x = 820) par live Time, Score aur Status dikhata hai
+// Game start hone se pehle Taxi Color aur Player Name ka Menu dikhata hai
+void drawStartMenu() {
+    DrawString(390, 680, "=== RUSH HOUR TAXI ===", colors[YELLOW]);
+    DrawString(355, 635, "By Sohaib Qayyum & Maaz Khan", colors[WHITE]);
+
+    if (menuStep == 0) {
+        DrawString(345, 530, "STEP 1: Select Your Taxi Color", colors[GREEN]);
+        DrawString(365, 480, "Press 1 -> YELLOW Taxi", colors[YELLOW]);
+        DrawString(365, 440, "Press 2 -> RED Taxi", colors[RED]);
+        DrawString(365, 400, "Press 3 -> RANDOM Taxi", colors[WHITE]);
+    } else {
+        string chosen = isYellowTaxi ? "YELLOW" : "RED";
+        DrawString(365, 540, "Selected Taxi: " + chosen, isYellowTaxi ? colors[YELLOW] : colors[RED]);
+        DrawString(335, 480, "STEP 2: Type Your Name & Press ENTER", colors[GREEN]);
+        DrawString(365, 430, "Player Name: " + playerName + "_", colors[YELLOW]);
+        DrawString(335, 370, "(Backspace to edit | ESC to exit)", colors[WHITE]);
+    }
+}
+
+// Right side panel (x = 820) par live Time, Score, Name aur Status dikhata hai
 void drawHUD() {
     int mins = timeLeft / 60;
     int secs = timeLeft % 60;
@@ -356,23 +379,25 @@ void drawHUD() {
 
     DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
     DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
+    DrawString(820, 720, "Player: " + playerName, colors[WHITE]);
 
     if (hasPassenger) {
-        DrawString(820, 720, "Status: Drop at GREEN", colors[GREEN]);
+        DrawString(820, 680, "Status: Drop at GREEN", colors[GREEN]);
     } else {
-        DrawString(820, 720, "Status: Pick RED", colors[YELLOW]);
+        DrawString(820, 680, "Status: Pick RED", colors[YELLOW]);
     }
 }
 
 // 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
 void drawGameOverScreen() {
     if (score >= 100) {
-        DrawString(380, 460, "CONGRATULATIONS! YOU WIN!", colors[GREEN]);
+        DrawString(380, 490, "CONGRATULATIONS! YOU WIN!", colors[GREEN]);
     } else {
-        DrawString(410, 460, "TIME UP! YOU LOSE!", colors[RED]);
+        DrawString(410, 490, "TIME UP! YOU LOSE!", colors[RED]);
     }
-    DrawString(410, 410, "Final Score: " + Num2Str(score) + " / 100", colors[WHITE]);
-    DrawString(380, 360, "Press ESC to exit", colors[YELLOW]);
+    DrawString(410, 440, "Player: " + playerName, colors[YELLOW]);
+    DrawString(410, 400, "Final Score: " + Num2Str(score) + " / 100", colors[WHITE]);
+    DrawString(380, 350, "Press ESC to exit", colors[YELLOW]);
 }
 // ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
@@ -394,7 +419,13 @@ void drawCar() {
 void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
-
+// ==================== MAAZ WEEK-2 day-2 START MENU ====================
+    if (gameState == 0) {
+        drawStartMenu();
+        glutSwapBuffers();
+        return;
+    }
+    // ===================== MAAZ WEEK-2 day-2 START MENU END ================
     // ==================== MAAZ WEEK 2 GAME OVER ====================
     if (gameOver) {
         drawGameOverScreen();
@@ -432,7 +463,7 @@ void GameDisplay() {
 // ============================================================
 // non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
-    if (gameOver) return;
+   if (gameState != 1 || gameOver) return;
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -477,6 +508,47 @@ void PrintableKeys(unsigned char key, int x, int y) {
         deleteBoard(board);
         exit(0);
     }
+    // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
+  if (gameState == 0) {
+      if (menuStep == 0) {
+          if (key == '1') {
+              taxiColor = taxiYellow;
+              isYellowTaxi = true;
+              menuStep = 1;
+          } else if (key == '2') {
+              taxiColor = taxiRed;
+              isYellowTaxi = false;
+              menuStep = 1;
+          } else if (key == '3') {
+              if (rand() % 2 == 0) {
+                  taxiColor = taxiYellow;
+                  isYellowTaxi = true;
+              } else {
+                  taxiColor = taxiRed;
+                  isYellowTaxi = false;
+              }
+              menuStep = 1;
+          }
+      } else if (menuStep == 1) {
+          if (key == 13) { // Enter key
+              if (playerName.empty()) {
+                  playerName = "Player";
+              }
+              gameState = 1;
+              cout << "Game Started! Player: " << playerName
+                   << " | Taxi: " << (isYellowTaxi ? "Yellow" : "Red") << endl;
+          } else if (key == 8 || key == 127) { // Backspace key
+              if (!playerName.empty()) {
+                  playerName.erase(playerName.size() - 1);
+              }
+          } else if (key >= 32 && key <= 126 && playerName.length() < 15) {
+              playerName += (char)key;
+          }
+      }
+      glutPostRedisplay();
+      return;
+  }
+  // ===================== MAAZ WEEK 2 day-2 START MENU INPUT END ================
     if (gameOver) return;
 // printable keys updated (maaz-dev)
     // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
@@ -540,7 +612,7 @@ void Timer(int unused) {
     moveDemoCar();
 
     // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
-    if (!gameOver) {
+   if (gameState == 1 && !gameOver) {
         timerTicks++;
         if (timerTicks >= 10) {       // 10 * 100ms = 1 second
             timerTicks = 0;
