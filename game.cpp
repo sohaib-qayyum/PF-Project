@@ -56,7 +56,14 @@ float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
 float* taxiColor    = taxiYellow;
 // ===================== global varialble END =====================
-
+// ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
+bool hasPassenger = false;   
+int destRow = 0;             
+int destCol = 0;  
+int timeLeft = 180;        
+int timerTicks = 0;         
+bool gameOver = false;               
+// ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
 
@@ -323,7 +330,51 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
-// ============================================================
+// ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
+// Random road cell par green destination banata hai (taxi ki current cell se alag)
+void spawnDestination() {
+    int r, c;
+    do {
+        r = rand() % ROWS;
+        c = rand() % COLS;
+    } while (!isRoad(r, c) || (r == taxiRow && c == taxiCol));
+
+    destRow = r;
+    destCol = c;
+}
+
+// Green destination cell draw karta hai
+void drawDestination() {
+    DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
+}
+
+// Right side panel (x = 820) par live Time, Score aur Status dikhata hai
+void drawHUD() {
+    int mins = timeLeft / 60;
+    int secs = timeLeft % 60;
+    string secStr = (secs < 10) ? ("0" + Num2Str(secs)) : Num2Str(secs);
+
+    DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
+    DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
+
+    if (hasPassenger) {
+        DrawString(820, 720, "Status: Drop at GREEN", colors[GREEN]);
+    } else {
+        DrawString(820, 720, "Status: Pick RED", colors[YELLOW]);
+    }
+}
+
+// 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
+void drawGameOverScreen() {
+    if (score >= 100) {
+        DrawString(380, 460, "CONGRATULATIONS! YOU WIN!", colors[GREEN]);
+    } else {
+        DrawString(410, 460, "TIME UP! YOU LOSE!", colors[RED]);
+    }
+    DrawString(410, 410, "Final Score: " + Num2Str(score) + " / 100", colors[WHITE]);
+    DrawString(380, 360, "Press ESC to exit", colors[YELLOW]);
+}
+// ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
 //// ==================== update the drawcar function (maaz-dev) ====================
 void drawCar() {
@@ -340,21 +391,36 @@ void drawCar() {
 //  ORDER MATTERS: things drawn later appear on top of things
 //  drawn earlier (like layers of paper).
 //
-//  To add new objects, call drawing functions from util.h here.
 void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    drawBoard(board);      // board first
-    
-    if (passengerActive) {
-        drawPassenger();       // passenger above the board
+    // ==================== MAAZ WEEK 2 GAME OVER ====================
+    if (gameOver) {
+        drawGameOverScreen();
+        glutSwapBuffers();
+        return;
     }
-    drawTaxi();            // taxi on top of the board
+    // ===================== MAAZ WEEK 2 GAME OVER END ================
+
+    drawBoard(board);   
+
+    // ==================== MAAZ WEEK 2 DISPLAY ====================
+    if (hasPassenger) {
+        drawDestination(); 
+    }
+    // ===================== MAAZ WEEK 2 DISPLAY END ===============
+
+    if (passengerActive) {
+        drawPassenger();     
+    }
+    drawTaxi();           
+
+    drawHUD();             
+    // ===================== MAAZ WEEK 2 HUD END ===============
 
     glutSwapBuffers();     // once, at the very end
 }
-
 // ============================================================
 //  NonPrintableKeys
 //
@@ -366,6 +432,7 @@ void GameDisplay() {
 // ============================================================
 // non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
+    if (gameOver) return;
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -410,16 +477,43 @@ void PrintableKeys(unsigned char key, int x, int y) {
         deleteBoard(board);
         exit(0);
     }
+    if (gameOver) return;
 // printable keys updated (maaz-dev)
     // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
     if (key == 'b' || key == 'B') {
         cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
     }
-     if(key == ' ')
-     {
-    
-    cout << "PrintableKey: Spacebar pressed!" << endl;
+     // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
+    if (key == ' ') {
+        // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
+        if (!hasPassenger && passengerActive) {
+            int rowDiff = abs(taxiRow - passengerRow);
+            int colDiff = abs(taxiCol - passengerCol);
+
+            // Taxi passenger ke upar ho ya bilkul saath wale cell (1 step) par ho
+            if (rowDiff + colDiff <= 1) {
+                passengerActive = false;
+                hasPassenger = true;
+                spawnDestination();
+                cout << "Passenger Picked Up! Destination -> Row: "
+                     << destRow << ", Col: " << destCol << endl;
+            } else {
+                cout << "Too far from passenger to pick up!" << endl;
+            }
+        }
+        // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
+        else if (hasPassenger) {
+            if (taxiRow == destRow && taxiCol == destCol) {
+                hasPassenger = false;
+                score += 10;
+                cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
+                spawnPassenger();   // agla passenger road par spawn karo
+            } else {
+                cout << "Drive to the GREEN cell to drop off!" << endl;
+            }
+        }
     }
+    // ===================== MAAZ WEEK 2 SPACEBAR END =====================
      
     glutPostRedisplay();    // redraw the screen after the key press
 }
@@ -444,6 +538,22 @@ void Timer(int unused) {
 
     // Move the demo car back and forth automatically
     moveDemoCar();
+
+    // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
+    if (!gameOver) {
+        timerTicks++;
+        if (timerTicks >= 10) {       // 10 * 100ms = 1 second
+            timerTicks = 0;
+            if (timeLeft > 0) {
+                timeLeft--;
+            }
+            if (timeLeft == 0) {
+                gameOver = true;
+                cout << "Time Up! Final Score: " << score << endl;
+            }
+        }
+    }
+    // ===================== MAAZ WEEK 2 TIMER END =====================
 
     // Schedule the next Timer call (100 ms = 0.1 seconds from now)
     glutTimerFunc(100, Timer, 0);
