@@ -51,10 +51,12 @@ int passengerRow = 0;
 int passengerCol = 0;
 bool passengerActive = false;
 
-const int MAX_OBSTACLES = 5;
-int obstacleRow[MAX_OBSTACLES];
-int obstacleCol[MAX_OBSTACLES];
-int obstacleCount = 0;
+
+
+
+int destRow = 0;
+int destCol = 0;
+bool destActive = false;
 
 float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
@@ -209,30 +211,12 @@ bool isRoad(int row, int col) {
     }
     return board[row][col] == 0;
 }
-//Puts the pessanger in random place on the road. Sohaib on  15/12/2026
-// Puts the passenger on a random road cell that is not the taxi's cell.
-void spawnPassenger() {
-    int row, col;
 
-    do {
-        row = rand() % ROWS;    // random row 0 to 19
-        col = rand() % COLS;    // random column 0 to 19
-    } while (!isRoad(row, col) || (row == taxiRow && col == taxiCol));
-    // repeat while the cell is a building OR it is the taxi's cell
 
-    passengerRow = row;
-    passengerCol = col;
-    passengerActive = true;
-}
-
-// Draws the passenger as a small circle in the middle of its cell.
-void drawPassenger() {
-    int x = cellX(passengerCol) + CELL_SIZE / 2;   // centre of the cell
-    int y = cellY(passengerRow) + CELL_SIZE / 2;
-
-    DrawCircle(x, y, 8, colors[RED]);
-}
-// Sohaib Qayyum
+const int MAX_OBSTACLES = 5;
+int obstacleRow[MAX_OBSTACLES];
+int obstacleCol[MAX_OBSTACLES];
+int obstacleCount = 0;
 
 // True if there is already an obstacle on this cell.
 bool isObstacle(int row, int col) {
@@ -243,6 +227,29 @@ bool isObstacle(int row, int col) {
     }
     return false;
 }
+//Puts the pessanger in random place on the road. Sohaib on  15/12/2026
+// Puts the passenger on a random road cell that is not the taxi's cell.
+void spawnPassenger() {
+    int row, col;
+
+    do {
+        row = rand() % ROWS;
+        col = rand() % COLS;
+    } while (!isRoad(row, col) || (row == taxiRow && col == taxiCol) || isObstacle(row, col));
+
+    passengerRow = row;
+    passengerCol = col;
+    passengerActive = true;
+}
+// Draws the passenger as a body and a head.
+void drawPassenger() {
+    int x = cellX(passengerCol);
+    int y = cellY(passengerRow);
+
+    DrawRectangle(x + 13, y + 6, 14, 16, colors[RED]);     // body
+    DrawCircle(x + 20, y + 28, 6, colors[RED]);            // head
+}
+
 
 // Places MAX_OBSTACLES obstacles on random road cells.
 // Must be called AFTER the board and the passenger exist.
@@ -262,6 +269,34 @@ void spawnObstacles() {
             obstacleCount++;          // only count it once it is saved
         }
     }
+}
+
+// Chooses a drop-off cell. It must be a road, not the taxi, not the passenger,
+// not an obstacle, and at least 6 cells away from the passenger so the trip is not trivial.
+void spawnDestination() {
+    int row, col;
+
+    do {
+        row = rand() % ROWS;
+        col = rand() % COLS;
+    } while (!isRoad(row, col)
+             || (row == taxiRow && col == taxiCol)
+             || (row == passengerRow && col == passengerCol)
+             || isObstacle(row, col)
+             || abs(row - passengerRow) + abs(col - passengerCol) < 6);
+
+    destRow = row;
+    destCol = col;
+    destActive = true;
+}
+
+// Draws the destination as a green square with a smaller white square inside it.
+void drawDestination() {
+    int x = cellX(destCol);
+    int y = cellY(destRow);
+
+    DrawSquare(x + 4, y + 4, CELL_SIZE - 8, colors[GREEN]);
+    DrawSquare(x + 12, y + 12, CELL_SIZE - 24, colors[WHITE]);
 }
 
 // Draws every obstacle as a square inside its cell.
@@ -387,19 +422,22 @@ void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    drawBoard(board);          // board first
+    drawBoard(board);
 
-    drawObstacles();           // obstacles above the board
-
-    if (passengerActive) {
-        drawPassenger();       // passenger above the obstacles
+    if (destActive) {
+        drawDestination();     // under everything else on the road
     }
 
-    drawTaxi();                // taxi on top
+    drawObstacles();
+
+    if (passengerActive) {
+        drawPassenger();
+    }
+
+    drawTaxi();
 
     glutSwapBuffers();
 }
-
 // ============================================================
 //  NonPrintableKeys
 //
@@ -600,12 +638,19 @@ int main(int argc, char* argv[]) {
     }
     cout << endl;
     }
-        board = createBoard();
+    board = createBoard();      // build the board once
     fillBoard(board);
-    spawnPassenger();         // new: board must exist before this
-        board = createBoard();
-    fillBoard(board);
-    spawnObstacles();          // new: passenger must exist before this
+
+    if (allRoadsConnected()) {
+        cout << "All roads connected" << endl;
+    } else {
+        cout << "WARNING: some roads are cut off" << endl;
+    }
+
+    spawnPassenger();           // needs the board
+    spawnObstacles();           // needs the board and the passenger
+    spawnDestination();         // TEMPORARY for testing: Maaz will call this after pickup
+
     glutMainLoop();
     return 0;
 
