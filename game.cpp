@@ -412,6 +412,136 @@ void testPassengers() {
 
     cout << "\n==========================\n";
 }
+// Finds a passenger standing next to the taxi.
+int findAdjacentPassenger() {
+
+    if (waitingActive == nullptr) {
+        return -1;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+
+            int rowDiff = abs(taxiRow - waitingRows[i]);
+            int colDiff = abs(taxiCol - waitingCols[i]);
+
+            if (rowDiff + colDiff == 1) {
+                return i;
+            }
+        }
+    }
+
+    return -1;
+}
+// Generates a valid destination for the selected passenger.
+bool spawnDestinationForPassenger(int pickupRow, int pickupCol) {
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            int distance = abs(row - pickupRow)
+                         + abs(col - pickupCol);
+
+            if (isRoad(row, col) &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col) &&
+                !(row == taxiRow && col == taxiCol) &&
+                distance >= 6) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    destRow = cell / COLS;
+    destCol = cell % COLS;
+
+    destActive = true;
+
+    return true;
+}
+// Picks up an adjacent passenger and spawns a replacement.
+bool pickupPassenger() {
+
+    if (hasPassenger) {
+        return false;
+    }
+
+    int index = findAdjacentPassenger();
+
+    if (index == -1) {
+        cout << "No passenger nearby!" << endl;
+        return false;
+    }
+
+    int pickupRow = waitingRows[index];
+    int pickupCol = waitingCols[index];
+
+    if (!spawnDestinationForPassenger(pickupRow, pickupCol)) {
+        cout << "No valid destination available!" << endl;
+        return false;
+    }
+
+    waitingActive[index] = false;
+
+    // Immediately replenish the waiting passenger.
+    if (!spawnWaitingPassenger(index)) {
+
+        waitingRows[index] = pickupRow;
+        waitingCols[index] = pickupCol;
+        waitingActive[index] = true;
+
+        destActive = false;
+
+        return false;
+    }
+
+    hasPassenger = true;
+
+    cout << "Passenger picked up!" << endl;
+
+    cout << "Destination -> Row: " << destRow
+         << ", Col: " << destCol << endl;
+
+    cout << "Waiting passengers: "
+         << countWaitingPassengers() << endl;
+
+    return true;
+}
+// Drops off the passenger at the correct destination.
+bool dropPassenger() {
+
+    if (!hasPassenger || !destActive) {
+        return false;
+    }
+
+    if (taxiRow != destRow || taxiCol != destCol) {
+
+        cout << "Drive to the GREEN destination!"
+             << endl;
+
+        return false;
+    }
+
+    hasPassenger = false;
+    destActive = false;
+
+    cout << "Passenger successfully delivered!"
+         << endl;
+
+    return true;
+}
 //Puts the pessanger in random place on the road. Sohaib on  15/12/2026
 // Puts the passenger on a random road cell that is not the taxi's cell.
 void spawnPassenger() {
