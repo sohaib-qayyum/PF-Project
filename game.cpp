@@ -46,6 +46,16 @@ int passengerRow = 0;
 int passengerCol = 0;
 bool passengerActive = false;
 
+// ========== MULTIPLE PASSENGERS (SOHAIB) ==========
+
+const int MAX_PASSENGERS = 4;
+
+int* waitingRows = nullptr;
+int* waitingCols = nullptr;
+bool* waitingActive = nullptr;
+
+// =================================================
+
 
 
 
@@ -192,6 +202,215 @@ bool isObstacle(int row, int col) {
         }
     }
     return false;
+}
+// Allocates memory for all waiting passengers.
+void createPassengers() {
+
+    waitingRows = new int[MAX_PASSENGERS];
+    waitingCols = new int[MAX_PASSENGERS];
+    waitingActive = new bool[MAX_PASSENGERS];
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        waitingRows[i] = -1;
+        waitingCols[i] = -1;
+        waitingActive[i] = false;
+    }
+}
+//Memory cleanup Releases dynamically allocated passenger memory.
+void deletePassengers() {
+
+    delete[] waitingRows;
+    delete[] waitingCols;
+    delete[] waitingActive;
+
+    waitingRows = nullptr;
+    waitingCols = nullptr;
+    waitingActive = nullptr;
+}
+// Checks whether a waiting passenger occupies a cell.
+bool isPassenger(int row, int col) {
+
+    if (waitingActive == nullptr) {
+        return false;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i] &&
+            waitingRows[i] == row &&
+            waitingCols[i] == col) {
+
+            return true;
+        }
+    }
+
+    return false;
+}
+// Spawns one waiting passenger at the specified index.
+bool spawnWaitingPassenger(int index) {
+
+    if (waitingActive == nullptr ||
+        index < 0 || index >= MAX_PASSENGERS ||
+        waitingActive[index]) {
+
+        return false;
+    }
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            bool onTaxi =
+                (row == taxiRow && col == taxiCol);
+
+            bool onDestination =
+                (destActive &&
+                 row == destRow && col == destCol);
+
+            if (isRoad(row, col) &&
+                !onTaxi &&
+                !onDestination &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col)) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    waitingRows[index] = cell / COLS;
+    waitingCols[index] = cell % COLS;
+    waitingActive[index] = true;
+
+    return true;
+}
+// Initializes all waiting passengers.
+bool initPassengers() {
+
+    deletePassengers();
+    createPassengers();
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (!spawnWaitingPassenger(i)) {
+
+            deletePassengers();
+            return false;
+        }
+    }
+
+    return true;
+}
+// Draws all active waiting passengers.
+void drawPassengers() {
+
+    if (waitingActive == nullptr) {
+        return;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+
+            int x = cellX(waitingCols[i]);
+            int y = cellY(waitingRows[i]);
+
+            // Passenger body
+            DrawRectangle(x + 13, y + 6,
+                          14, 16, taxiRed);
+
+            // Passenger head
+            DrawCircle(x + 20, y + 28,
+                       6, taxiRed);
+        }
+    }
+}
+// Returns the number of waiting passengers.
+int countWaitingPassengers() {
+
+    if (waitingActive == nullptr) {
+        return 0;
+    }
+
+    int count = 0;
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+            count++;
+        }
+    }
+
+    return count;
+}
+// Tests passenger positions and prints the results.
+void testPassengers() {
+
+    cout << "\n===== PASSENGER TEST =====\n";
+
+    if (waitingActive == nullptr) {
+        cout << "Passengers not initialized.\n";
+        return;
+    }
+
+    cout << "Total waiting passengers: "
+         << countWaitingPassengers() << endl;
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (!waitingActive[i]) {
+            continue;
+        }
+
+        int row = waitingRows[i];
+        int col = waitingCols[i];
+
+        cout << "\nPassenger " << i + 1 << endl;
+
+        cout << "Row: " << row
+             << " | Column: " << col << endl;
+
+        cout << "Valid road: "
+             << (isRoad(row, col) ? "YES" : "NO")
+             << endl;
+
+        cout << "On obstacle: "
+             << (isObstacle(row, col) ? "YES" : "NO")
+             << endl;
+
+        cout << "On taxi: "
+             << ((row == taxiRow && col == taxiCol)
+                 ? "YES" : "NO")
+             << endl;
+
+        bool overlap = false;
+
+        for (int j = 0; j < MAX_PASSENGERS; j++) {
+
+            if (i != j && waitingActive[j] &&
+                waitingRows[j] == row &&
+                waitingCols[j] == col) {
+
+                overlap = true;
+            }
+        }
+
+        cout << "Passenger overlap: "
+             << (overlap ? "YES" : "NO")
+             << endl;
+    }
+
+    cout << "\n==========================\n";
 }
 //Puts the pessanger in random place on the road. Sohaib on  15/12/2026
 // Puts the passenger on a random road cell that is not the taxi's cell.
