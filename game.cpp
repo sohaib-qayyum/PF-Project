@@ -554,6 +554,32 @@ bool dropPassenger() {
 
     return true;
 }
+// Handles passenger pickup and drop-off.
+// 0 = unsuccessful interaction
+// 1 = successful pickup
+// 2 = successful delivery
+
+int handlePassengerSpace() {
+
+    if (gameOver) {
+        return 0;
+    }
+
+    if (!hasPassenger) {
+
+        if (pickupPassenger()) {
+            return 1;
+        }
+
+    } else {
+
+        if (dropPassenger()) {
+            return 2;
+        }
+    }
+
+    return 0;
+}
 //Puts the pessanger in random place on the road. Sohaib on  15/12/2026
 // Puts the passenger on a random road cell that is not the taxi's cell.
 void spawnPassenger() {
@@ -594,7 +620,11 @@ void spawnObstacles() {
         for (int col = 0; col < COLS; col++) {
 
         bool onTaxi      = (row == taxiRow && col == taxiCol);
-        bool onPassenger = (passengerActive && row == passengerRow && col == passengerCol);
+        bool onPassenger =
+        isPassenger(row, col) ||
+        (passengerActive &&
+        row == passengerRow &&
+         col == passengerCol);
 
         if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
             validCells[count++] = row * COLS + col;
