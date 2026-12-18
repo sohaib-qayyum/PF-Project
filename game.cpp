@@ -23,6 +23,7 @@
 #include <string>    // for string
 #include <cmath>     // for cos, sin, sqrt, etc.
 #include <cstdlib>   // for rand()
+#include <fstream>   // for highscores.txt file handling
 using namespace std;
 
 
@@ -72,8 +73,19 @@ float destinationGreen[3] = {0.0f, 0.75f, 0.0f};
 // ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
 bool hasPassenger = false;   
 int timeLeft = 180;        
-int gameStartMs = 0;         
-bool gameOver = false;               
+int timerTicks = 0;         
+bool gameOver = false;     
+int gameState = 0;           // 0 = Start Menu, 1 = Playing
+int menuStep = 0;            // 0 = Select Taxi Color, 1 = Enter Player Name
+string playerName = "";      // Player ka naam
+bool isYellowTaxi = true;    // true = Yellow, false = Red   
+const int MAX_HIGHSCORES = 5;
+string highScoreNames[MAX_HIGHSCORES];
+int highScores[MAX_HIGHSCORES];
+int highScoreCount = 0;
+bool showLeaderboard = false;   // Start Menu par leaderboard screen toggle
+bool leaderboardSaved = false;  // Ek game ka score sirf ek dafa save ho
+bool madeTop5 = false;          // Game over screen par Top 5 message ke liye       
 // ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
@@ -732,6 +744,191 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 11, 17, 14);
     placeBlock(board, 16, 16, 17, 17);
 }
+// ==========Sohaib==================================================
+// ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
+// Random road cell par green destination banata hai (taxi ki current cell se alag)
+void spawnDestination() {
+    int r, c;
+    do {
+        r = rand() % ROWS;
+        c = rand() % COLS;
+    } while (!isRoad(r, c) || (r == taxiRow && c == taxiCol));
+
+    destRow = r;
+    destCol = c;
+}
+
+// Green destination cell draw karta hai
+void drawDestination() {
+    DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
+}
+// ==================== MAAZ: LEADERBOARD (highscores.txt) ====================
+// Scores aur names dono ko ek saath descending order (highest first) sort karta hai
+void sortLeaderboard() {
+    for (int i = 0; i < highScoreCount - 1; i++) {
+        for (int j = i + 1; j < highScoreCount; j++) {
+            if (highScores[j] > highScores[i]) {
+                int tempScore = highScores[i];
+                highScores[i] = highScores[j];
+                highScores[j] = tempScore;
+
+                string tempName = highScoreNames[i];
+                highScoreNames[i] = highScoreNames[j];
+                highScoreNames[j] = tempName;
+            }
+        }
+    }
+}
+
+// highscores.txt se top 5 scores read karta hai (missing/empty file par crash nahi hota)
+void loadLeaderboard() {
+    highScoreCount = 0;
+    for (int i = 0; i < MAX_HIGHSCORES; i++) {
+        highScoreNames[i] = "";
+        highScores[i] = 0;
+    }
+
+    ifstream fin("highscores.txt");
+    if (!fin) {
+        cout << "highscores.txt not found. Starting with an empty leaderboard." << endl;
+        return;
+    }
+
+    int s = 0;
+    string name = "";
+    while (highScoreCount < MAX_HIGHSCORES && (fin >> s)) {
+        getline(fin, name);
+        while (!name.empty() && name[0] == ' ') {
+            name.erase(0, 1);
+        }
+        if (!name.empty() && name[name.size() - 1] == '\r') {
+            name.erase(name.size() - 1);
+        }
+        if (name.empty()) {
+            name = "Player";
+        }
+        highScores[highScoreCount] = s;
+        highScoreNames[highScoreCount] = name;
+        highScoreCount++;
+    }
+
+    fin.close();
+    sortLeaderboard();
+}
+
+// Sorted top 5 leaderboard ko highscores.txt mein overwrite karke save karta hai
+void saveLeaderboard() {
+    ofstream fout("highscores.txt");
+    if (!fout) {
+        cout << "Error: Could not open highscores.txt for writing!" << endl;
+        return;
+    }
+
+    for (int i = 0; i < highScoreCount; i++) {
+        fout << highScores[i] << " " << highScoreNames[i] << "\n";
+    }
+    fout.close();
+}
+
+// Agar naya score Top 5 mein aaye to add/replace, sort, aur file update karta hai
+bool updateLeaderboard(string name, int newScore) {
+    if (name.empty()) {
+        name = "Player";
+    }
+
+    bool updated = false;
+    if (highScoreCount < MAX_HIGHSCORES) {
+        highScoreNames[highScoreCount] = name;
+        highScores[highScoreCount] = newScore;
+        highScoreCount++;
+        updated = true;
+    } else if (newScore > highScores[MAX_HIGHSCORES - 1]) {
+        highScoreNames[MAX_HIGHSCORES - 1] = name;
+        highScores[MAX_HIGHSCORES - 1] = newScore;
+        updated = true;
+    }
+
+    if (updated) {
+        sortLeaderboard();
+        saveLeaderboard();
+        cout << "Leaderboard updated: " << name << " - " << newScore << endl;
+    }
+    return updated;
+}
+// ===================== MAAZ: LEADERBOARD END ====================
+
+// Game start hone se pehle Top 5 Leaderboard, Taxi Color aur Player Name dikhata hai
+void drawStartMenu() {
+    DrawString(390, 680, "=== RUSH HOUR TAXI ===", colors[YELLOW]);
+    DrawString(355, 635, "By Sohaib Qayyum & Maaz Khan", colors[WHITE]);
+
+    if (showLeaderboard) {
+        DrawString(375, 575, "=== TOP 5 LEADERBOARD ===", colors[GREEN]);
+        if (highScoreCount == 0) {
+            DrawString(360, 480, "No high scores yet!", colors[YELLOW]);
+            DrawString(305, 435, "Play a game to set the first record.", colors[WHITE]);
+        } else {
+            for (int i = 0; i < highScoreCount; i++) {
+                int yPos = 515 - i * 45;
+                string rankName = Num2Str(i + 1) + ". " + highScoreNames[i];
+                DrawString(330, yPos, rankName, colors[WHITE]);
+                DrawString(640, yPos, Num2Str(highScores[i]), colors[YELLOW]);
+            }
+        }
+        DrawString(345, 250, "Press B or L -> Back to Menu", colors[GREEN]);
+        return;
+    }
+
+    if (menuStep == 0) {
+        DrawString(345, 530, "STEP 1: Select Your Taxi Color", colors[GREEN]);
+        DrawString(365, 480, "Press 1 -> YELLOW Taxi", colors[YELLOW]);
+        DrawString(365, 440, "Press 2 -> RED Taxi", colors[RED]);
+        DrawString(365, 400, "Press 3 -> RANDOM Taxi", colors[WHITE]);
+        DrawString(335, 330, "Press L -> View Top 5 Leaderboard", colors[YELLOW]);
+    } else {
+        string chosen = isYellowTaxi ? "YELLOW" : "RED";
+        DrawString(365, 540, "Selected Taxi: " + chosen, isYellowTaxi ? colors[YELLOW] : colors[RED]);
+        DrawString(335, 480, "STEP 2: Type Your Name & Press ENTER", colors[GREEN]);
+        DrawString(365, 430, "Player Name: " + playerName + "_", colors[YELLOW]);
+        DrawString(335, 370, "(Backspace to edit | ESC to exit)", colors[WHITE]);
+    }
+}
+
+// Right side panel (x = 820) par live Time, Score, Name aur Status dikhata hai
+void drawHUD() {
+    int mins = timeLeft / 60;
+    int secs = timeLeft % 60;
+    string secStr = (secs < 10) ? ("0" + Num2Str(secs)) : Num2Str(secs);
+
+    DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
+    DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
+    DrawString(820, 720, "Player: " + playerName, colors[WHITE]);
+
+    if (hasPassenger) {
+        DrawString(820, 680, "Status: Drop at GREEN", colors[GREEN]);
+    } else {
+        DrawString(820, 680, "Status: Pick RED", colors[YELLOW]);
+    }
+}
+//updated by Maaz khan in week2 function drawGameOverScreen()
+// 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
+void drawGameOverScreen() {
+    if (score >= 100) {
+        DrawString(380, 490, "CONGRATULATIONS! YOU WIN!", colors[GREEN]);
+    } else {
+        DrawString(410, 490, "TIME UP! YOU LOSE!", colors[RED]);
+    }
+    DrawString(410, 440, "Player: " + playerName, colors[YELLOW]);
+    DrawString(410, 400, "Final Score: " + Num2Str(score) + " / 100", colors[WHITE]);
+    if (madeTop5) {
+        DrawString(355, 355, "NEW HIGH SCORE! Saved to Top 5!", colors[GREEN]);
+    }
+    DrawString(380, 310, "Press ESC to exit", colors[YELLOW]);
+}
+// ===================== MAAZ WEEK 2 HELPERS END =====================
+//  GameDisplay
+//// ==================== update the drawcar function (maaz-dev) ====================
+void drawCar() {
 
 
 //  This function is called automatically every frame to draw
@@ -743,8 +940,22 @@ void fillBoard(int** board) {
 void GameDisplay() {
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
+// ==================== MAAZ WEEK-2 day-2 START MENU ====================
+    if (gameState == 0) {
+        drawStartMenu();
+        glutSwapBuffers();
+        return;
+    }
+    // ===================== MAAZ WEEK-2 day-2 START MENU END ================
+    // ==================== MAAZ WEEK 2 GAME OVER ====================
+    if (gameOver) {
+        drawGameOverScreen();
+        glutSwapBuffers();
+        return;
+    }
+    // ===================== MAAZ WEEK 2 GAME OVER END ================
 
-    drawBoard(board);
+    drawBoard(board);   
 
     if (destActive) {
         drawDestination();     // under everything else on the road
@@ -782,7 +993,7 @@ void GameDisplay() {
 // ============================================================
 // non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
-    if (gameOver) return;
+   if (gameState != 1 || gameOver) return;
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -827,6 +1038,54 @@ void PrintableKeys(unsigned char key, int x, int y) {
         deleteBoard(board);
         exit(0);
     }
+   // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
+    if (gameState == 0) {
+        if (menuStep == 0) {
+            if (showLeaderboard) {
+                if (key == 'b' || key == 'B' || key == 'l' || key == 'L') {
+                    showLeaderboard = false;
+                }
+            } else if (key == 'l' || key == 'L') {
+                loadLeaderboard();
+                showLeaderboard = true;
+            } else if (key == '1') {
+                taxiColor = taxiYellow;
+                isYellowTaxi = true;
+                menuStep = 1;
+            } else if (key == '2') {
+                taxiColor = taxiRed;
+                isYellowTaxi = false;
+                menuStep = 1;
+            } else if (key == '3') {
+                if (rand() % 2 == 0) {
+                    taxiColor = taxiYellow;
+                    isYellowTaxi = true;
+                } else {
+                    taxiColor = taxiRed;
+                    isYellowTaxi = false;
+                }
+                menuStep = 1;
+            }
+        } else if (menuStep == 1) {
+            if (key == 13) { // Enter key
+                if (playerName.empty()) {
+                    playerName = "Player";
+                }
+                gameState = 1;
+                cout << "Game Started! Player: " << playerName
+                     << " | Taxi: " << (isYellowTaxi ? "Yellow" : "Red") << endl;
+            } else if (key == 8 || key == 127) { // Backspace key
+                if (!playerName.empty()) {
+                    playerName.erase(playerName.size() - 1);
+                }
+            } else if (key >= 32 && key <= 126 && playerName.length() < 15) {
+                playerName += (char)key;
+            }
+        }
+        glutPostRedisplay();
+        return;
+    }
+    // ===================== MAAZ WEEK 2 day-2 START MENU INPUT END ================
     if (gameOver) return;
 // printable keys updated (maaz-dev)
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
@@ -889,12 +1148,21 @@ void Timer(int unused) {
 
 
     // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
-    if (!gameOver) {
-        int elapsedSeconds = (glutGet(GLUT_ELAPSED_TIME) - gameStartMs) / 1000;
-        timeLeft = elapsedSeconds >= 180 ? 0 : 180 - elapsedSeconds;
-        if (timeLeft == 0) {
-            gameOver = true;
-            cout << "Time Up! Final Score: " << score << endl;
+   if (gameState == 1 && !gameOver) {
+        timerTicks++;
+        if (timerTicks >= 10) {       // 10 * 100ms = 1 second
+            timerTicks = 0;
+            if (timeLeft > 0) {
+                timeLeft--;
+            }
+           if (timeLeft == 0) {
+                gameOver = true;
+                if (!leaderboardSaved) {
+                    madeTop5 = updateLeaderboard(playerName, score);
+                    leaderboardSaved = true;
+                }
+                cout << "Time Up! Final Score: " << score << endl;
+            }
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
