@@ -85,8 +85,23 @@ bool madeTop5 = false;          // Game over screen par Top 5 message ke liye
 // ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
+// ========== NPC CARS (SOHAIB) ==========
 
+const int INITIAL_CARS = 3;
+const int MAX_CARS = ROWS * COLS;
 
+int carCount = 0;
+
+int* carRows = nullptr;
+int* carCols = nullptr;
+int* carDirections = nullptr;
+
+// Directions
+const int UP = 0;
+const int DOWN = 1;
+const int LEFT = 2;
+const int RIGHT = 3;
+// ======================================
 
 // ============================================================
 //  SetCanvasSize
@@ -265,6 +280,111 @@ bool isPassenger(int row, int col) {
 
     return false;
 }
+// Allocates memory for NPC cars.
+void createTraffic() {
+
+    carRows = new int[MAX_CARS];
+    carCols = new int[MAX_CARS];
+    carDirections = new int[MAX_CARS];
+
+    carCount = 0;
+}
+// Releases NPC car memory.
+void deleteTraffic() {
+
+    delete[] carRows;
+    delete[] carCols;
+    delete[] carDirections;
+
+    carRows = nullptr;
+    carCols = nullptr;
+    carDirections = nullptr;
+
+    carCount = 0;
+}
+
+
+// Checks whether an NPC car occupies a cell.
+bool isOtherCar(int row, int col) {
+
+    for (int i = 0; i < carCount; i++) {
+
+        if (carRows[i] == row &&
+            carCols[i] == col) {
+
+            return true;
+        }
+    }
+
+    return false;
+}
+// Spawns one NPC car on a valid road.
+
+
+bool spawnCar() {
+
+    if (carRows == nullptr || carCount >= MAX_CARS) {
+        return false;
+    }
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            bool onTaxi =
+                (row == taxiRow && col == taxiCol);
+
+            bool onDestination =
+                (destActive &&
+                 row == destRow && col == destCol);
+
+            if (isRoad(row, col) &&
+                !onTaxi &&
+                !onDestination &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col) &&
+                !isOtherCar(row, col)) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    carRows[carCount] = cell / COLS;
+    carCols[carCount] = cell % COLS;
+
+    carDirections[carCount] = rand() % 4;
+
+    carCount++;
+
+    return true;
+}
+
+// Initializes the NPC traffic system.
+bool initTraffic() {
+
+    deleteTraffic();
+    createTraffic();
+
+    for (int i = 0; i < INITIAL_CARS; i++) {
+
+        if (!spawnCar()) {
+            deleteTraffic();
+            return false;
+        }
+    }
+
+    return true;
+}
 // Spawns one waiting passenger at the specified index.
 bool spawnWaitingPassenger(int index) {
 
@@ -288,17 +408,18 @@ bool spawnWaitingPassenger(int index) {
             bool onDestination =
                 (destActive &&
                  row == destRow && col == destCol);
-
             if (isRoad(row, col) &&
                 !onTaxi &&
                 !onDestination &&
                 !isObstacle(row, col) &&
-                !isPassenger(row, col)) {
+                !isPassenger(row, col) &&
+                !isOtherCar(row, col)) {
 
                 validCells[count++] = row * COLS + col;
-            }
-        }
-    }
+
+            } // Close if
+        }     // Close inner for loop
+    }         // Close outer for loop
 
     if (count == 0) {
         return false;
@@ -465,14 +586,14 @@ bool spawnDestinationForPassenger(int pickupRow, int pickupCol) {
             int distance = abs(row - pickupRow)
                          + abs(col - pickupCol);
 
-            if (isRoad(row, col) &&
-                !isObstacle(row, col) &&
-                !isPassenger(row, col) &&
-                !(row == taxiRow && col == taxiCol) &&
-                distance >= 6) {
+           if (isRoad(row, col) &&
+            !isObstacle(row, col) &&
+            !isPassenger(row, col) &&
+            !isOtherCar(row, col) &&  // NEW LINE
+        !(row == taxiRow && col == taxiCol) && distance >= 6) {
 
-                validCells[count++] = row * COLS + col;
-            }
+    validCells[count++] = row * COLS + col;
+}
         }
     }
 
