@@ -1,4 +1,3 @@
-
 /*
     Institute of Space Technology, Islamabad
     Department of Computing
@@ -35,10 +34,6 @@ using namespace std;
 // ============================================================
 
 
-// Position of the player's car (x = horizontal, y = vertical).
-// (0, 0) is the bottom-left corner of the window.
-int carX = 400;
-int carY = 400;
 // ==================== update global variable (maaz-dev) ====================
 const int ROWS = 20;
 const int COLS = 20;
@@ -52,15 +47,31 @@ int passengerRow = 0;
 int passengerCol = 0;
 bool passengerActive = false;
 
+// ========== MULTIPLE PASSENGERS (SOHAIB) ==========
+
+const int MAX_PASSENGERS = 4;
+
+int* waitingRows = nullptr;
+int* waitingCols = nullptr;
+bool* waitingActive = nullptr;
+
+// =================================================
+
+
+
+
+int destRow = 0;
+int destCol = 0;
+bool destActive = false;
 
 float taxiYellow[3] = {1.0f, 1.0f, 0.0f};
 float taxiRed[3]    = {1.0f, 0.0f, 0.0f};
 float* taxiColor    = taxiYellow;
+float obstacleBrown[3] = {0.55f, 0.30f, 0.12f};
+float destinationGreen[3] = {0.0f, 0.75f, 0.0f};
 // ===================== global varialble END =====================
 // ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
 bool hasPassenger = false;   
-int destRow = 0;             
-int destCol = 0;  
 int timeLeft = 180;        
 int timerTicks = 0;         
 bool gameOver = false;     
@@ -79,10 +90,6 @@ bool madeTop5 = false;          // Game over screen par Top 5 message ke liye
 // The player's score (increases as the game progresses).
 int score = 0;
 
-// Controls which direction the demo car is moving.
-// true  -> moving left
-// false -> moving right
-bool movingLeft = true;
 
 
 // ============================================================
@@ -101,39 +108,6 @@ void SetCanvasSize(int width, int height) {
     glOrtho(0, width, 0, height, -1, 1);  // map pixels to screen coordinates
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-}
-
-
-// ============================================================
-//  drawCar
-//
-//  Draws the player's car as a white square at (carX, carY).
-//  To change the car's appearance, modify what's inside here.
-// ============================================================
-// we use another function instead of this void drawCar() {
-//     // DrawSquare(carX, carY, 20, colors[WHITE]);
-// }
-
-// ============================================================
-//  moveDemoCar
-//
-//  Automatically bounces the car left and right across the
-//  screen to demonstrate the Timer function.
-//  This is just an example – you can replace it with your
-//  own movement logic.
-// ============================================================
-void moveDemoCar() {
-    if (movingLeft) {
-        carX -= 10;             // move left by 10 pixels
-        if (carX < 100) {
-            movingLeft = false; // reverse direction at the left edge
-        }
-    } else {
-        carX += 10;             // move right by 10 pixels
-        if (carX > 900) {
-            movingLeft = true;  // reverse direction at the right edge
-        }
-    }
 }
 
 
@@ -161,6 +135,7 @@ void moveDemoCar() {
 // Frees the board from memory: rows first, then the row-pointer array.
 void deleteBoard(int** board) {
 
+    if (board == NULL) return;
     for (int r = 0; r < ROWS; r++) {
         delete[] board[r];      // frees row r (made with new int[COLS])
     }
@@ -224,28 +199,456 @@ bool isRoad(int row, int col) {
     }
     return board[row][col] == 0;
 }
+
+
+const int MAX_OBSTACLES = 5;
+int obstacleRow[MAX_OBSTACLES];
+int obstacleCol[MAX_OBSTACLES];
+int obstacleCount = 0;
+
+// True if there is already an obstacle on this cell.
+bool isObstacle(int row, int col) {
+    for (int i = 0; i < obstacleCount; i++) {
+        if (obstacleRow[i] == row && obstacleCol[i] == col) {
+            return true;
+        }
+    }
+    return false;
+}
+// Allocates memory for all waiting passengers.
+void createPassengers() {
+
+    waitingRows = new int[MAX_PASSENGERS];
+    waitingCols = new int[MAX_PASSENGERS];
+    waitingActive = new bool[MAX_PASSENGERS];
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        waitingRows[i] = -1;
+        waitingCols[i] = -1;
+        waitingActive[i] = false;
+    }
+}
+//Memory cleanup Releases dynamically allocated passenger memory.
+void deletePassengers() {
+
+    delete[] waitingRows;
+    delete[] waitingCols;
+    delete[] waitingActive;
+
+    waitingRows = nullptr;
+    waitingCols = nullptr;
+    waitingActive = nullptr;
+}
+// Checks whether a waiting passenger occupies a cell.
+bool isPassenger(int row, int col) {
+
+    if (waitingActive == nullptr) {
+        return false;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i] &&
+            waitingRows[i] == row &&
+            waitingCols[i] == col) {
+
+            return true;
+        }
+    }
+
+    return false;
+}
+// Spawns one waiting passenger at the specified index.
+bool spawnWaitingPassenger(int index) {
+
+    if (waitingActive == nullptr ||
+        index < 0 || index >= MAX_PASSENGERS ||
+        waitingActive[index]) {
+
+        return false;
+    }
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            bool onTaxi =
+                (row == taxiRow && col == taxiCol);
+
+            bool onDestination =
+                (destActive &&
+                 row == destRow && col == destCol);
+
+            if (isRoad(row, col) &&
+                !onTaxi &&
+                !onDestination &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col)) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    waitingRows[index] = cell / COLS;
+    waitingCols[index] = cell % COLS;
+    waitingActive[index] = true;
+
+    return true;
+}
+// Initializes all waiting passengers.
+bool initPassengers() {
+
+    deletePassengers();
+    createPassengers();
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (!spawnWaitingPassenger(i)) {
+
+            deletePassengers();
+            return false;
+        }
+    }
+
+    return true;
+}
+// Draws all active waiting passengers.
+void drawPassengers() {
+
+    if (waitingActive == nullptr) {
+        return;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+
+            int x = cellX(waitingCols[i]);
+            int y = cellY(waitingRows[i]);
+
+            // Passenger body
+            DrawRectangle(x + 13, y + 6,
+                          14, 16, taxiRed);
+
+            // Passenger head
+            DrawCircle(x + 20, y + 28,
+                       6, taxiRed);
+        }
+    }
+}
+// Returns the number of waiting passengers.
+int countWaitingPassengers() {
+
+    if (waitingActive == nullptr) {
+        return 0;
+    }
+
+    int count = 0;
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+            count++;
+        }
+    }
+
+    return count;
+}
+// Tests passenger positions and prints the results.
+void testPassengers() {
+
+    cout << "\n===== PASSENGER TEST =====\n";
+
+    if (waitingActive == nullptr) {
+        cout << "Passengers not initialized.\n";
+        return;
+    }
+
+    cout << "Total waiting passengers: "
+         << countWaitingPassengers() << endl;
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (!waitingActive[i]) {
+            continue;
+        }
+
+        int row = waitingRows[i];
+        int col = waitingCols[i];
+
+        cout << "\nPassenger " << i + 1 << endl;
+
+        cout << "Row: " << row
+             << " | Column: " << col << endl;
+
+        cout << "Valid road: "
+             << (isRoad(row, col) ? "YES" : "NO")
+             << endl;
+
+        cout << "On obstacle: "
+             << (isObstacle(row, col) ? "YES" : "NO")
+             << endl;
+
+        cout << "On taxi: "
+             << ((row == taxiRow && col == taxiCol)
+                 ? "YES" : "NO")
+             << endl;
+
+        bool overlap = false;
+
+        for (int j = 0; j < MAX_PASSENGERS; j++) {
+
+            if (i != j && waitingActive[j] &&
+                waitingRows[j] == row &&
+                waitingCols[j] == col) {
+
+                overlap = true;
+            }
+        }
+
+        cout << "Passenger overlap: "
+             << (overlap ? "YES" : "NO")
+             << endl;
+    }
+
+    cout << "\n==========================\n";
+}
+// Finds a passenger standing next to the taxi.
+int findAdjacentPassenger() {
+
+    if (waitingActive == nullptr) {
+        return -1;
+    }
+
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+
+        if (waitingActive[i]) {
+
+            int rowDiff = abs(taxiRow - waitingRows[i]);
+            int colDiff = abs(taxiCol - waitingCols[i]);
+
+            if (rowDiff + colDiff == 1) {
+                return i;
+            }
+        }
+    }
+
+    return -1;
+}
+// Generates a valid destination for the selected passenger.
+bool spawnDestinationForPassenger(int pickupRow, int pickupCol) {
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            int distance = abs(row - pickupRow)
+                         + abs(col - pickupCol);
+
+            if (isRoad(row, col) &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col) &&
+                !(row == taxiRow && col == taxiCol) &&
+                distance >= 6) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    destRow = cell / COLS;
+    destCol = cell % COLS;
+
+    destActive = true;
+
+    return true;
+}
+// Picks up an adjacent passenger and spawns a replacement.
+bool pickupPassenger() {
+
+    if (hasPassenger) {
+        return false;
+    }
+
+    int index = findAdjacentPassenger();
+
+    if (index == -1) {
+        cout << "No passenger nearby!" << endl;
+        return false;
+    }
+
+    int pickupRow = waitingRows[index];
+    int pickupCol = waitingCols[index];
+
+    if (!spawnDestinationForPassenger(pickupRow, pickupCol)) {
+        cout << "No valid destination available!" << endl;
+        return false;
+    }
+
+    waitingActive[index] = false;
+
+    // Immediately replenish the waiting passenger.
+    if (!spawnWaitingPassenger(index)) {
+
+        waitingRows[index] = pickupRow;
+        waitingCols[index] = pickupCol;
+        waitingActive[index] = true;
+
+        destActive = false;
+
+        return false;
+    }
+
+    hasPassenger = true;
+
+    cout << "Passenger picked up!" << endl;
+
+    cout << "Destination -> Row: " << destRow
+         << ", Col: " << destCol << endl;
+
+    cout << "Waiting passengers: "
+         << countWaitingPassengers() << endl;
+
+    return true;
+}
+// Drops off the passenger at the correct destination.
+bool dropPassenger() {
+
+    if (!hasPassenger || !destActive) {
+        return false;
+    }
+
+    if (taxiRow != destRow || taxiCol != destCol) {
+
+        cout << "Drive to the GREEN destination!"
+             << endl;
+
+        return false;
+    }
+
+    hasPassenger = false;
+    destActive = false;
+
+    cout << "Passenger successfully delivered!"
+         << endl;
+
+    return true;
+}
 //Puts the pessanger in random place on the road. Sohaib on  15/12/2026
 // Puts the passenger on a random road cell that is not the taxi's cell.
 void spawnPassenger() {
-    int row, col;
+    int validCells[ROWS * COLS];
+    int count = 0;
+    for (int row = 0; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
+                && !isObstacle(row, col)) {
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+    passengerActive = (count > 0);
+    if (!passengerActive) return;
+    int cell = validCells[rand() % count];
+    passengerRow = cell / COLS;
+    passengerCol = cell % COLS;
+}
+// Draws the passenger as a body and a head.
+void drawPassenger() {
+    int x = cellX(passengerCol);
+    int y = cellY(passengerRow);
 
-    do {
-        row = rand() % ROWS;    // random row 0 to 19
-        col = rand() % COLS;    // random column 0 to 19
-    } while (!isRoad(row, col) || (row == taxiRow && col == taxiCol));
-    // repeat while the cell is a building OR it is the taxi's cell
-
-    passengerRow = row;
-    passengerCol = col;
-    passengerActive = true;
+    DrawRectangle(x + 13, y + 6, 14, 16, taxiRed);     // body
+    DrawCircle(x + 20, y + 28, 6, taxiRed);            // head
 }
 
-// Draws the passenger as a small circle in the middle of its cell.
-void drawPassenger() {
-    int x = cellX(passengerCol) + CELL_SIZE / 2;   // centre of the cell
-    int y = cellY(passengerRow) + CELL_SIZE / 2;
 
-    DrawCircle(x, y, 8, colors[RED]);
+// Places MAX_OBSTACLES obstacles on random road cells.
+// Must be called AFTER the board and the passenger exist.
+void spawnObstacles() {
+    obstacleCount = 0;
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+    for (int row = 0; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+
+        bool onTaxi      = (row == taxiRow && col == taxiCol);
+        bool onPassenger = (passengerActive && row == passengerRow && col == passengerCol);
+
+        if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
+            validCells[count++] = row * COLS + col;
+        }
+        }
+    }
+    while (obstacleCount < MAX_OBSTACLES && count > 0) {
+        int index = rand() % count;
+        int cell = validCells[index];
+        obstacleRow[obstacleCount] = cell / COLS;
+        obstacleCol[obstacleCount] = cell % COLS;
+        obstacleCount++;
+        validCells[index] = validCells[--count]; // remove chosen cell
+    }
+}
+
+// Chooses a drop-off cell. It must be a road, not the taxi, not the passenger,
+// not an obstacle, and at least 6 cells away from the passenger so the trip is not trivial.
+void spawnDestination() {
+    int validCells[ROWS * COLS];
+    int count = 0;
+    for (int row = 0; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
+                && !(row == passengerRow && col == passengerCol)
+                && !isObstacle(row, col)
+                && abs(row - passengerRow) + abs(col - passengerCol) >= 6) {
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+    destActive = (count > 0);
+    if (!destActive) return;
+    int cell = validCells[rand() % count];
+    destRow = cell / COLS;
+    destCol = cell % COLS;
+}
+
+// Draws the destination as a green square with a smaller white square inside it.
+void drawDestination() {
+    int x = cellX(destCol);
+    int y = cellY(destRow);
+
+    DrawSquare(x + 4, y + 4, CELL_SIZE - 8, destinationGreen);
+    DrawSquare(x + 12, y + 12, CELL_SIZE - 24, colors[WHITE]);
+}
+
+// Draws every obstacle as a square inside its cell.
+void drawObstacles() {
+    for (int i = 0; i < obstacleCount; i++) {
+        int x = cellX(obstacleCol[i]);
+        int y = cellY(obstacleRow[i]);
+        DrawSquare(x + 8, y + 8, CELL_SIZE - 16, obstacleBrown);
+    }
 }
 //=================Sohaib======================
 // Makes a bool grid the same size as the board, every cell false.
@@ -527,12 +930,7 @@ void drawGameOverScreen() {
 //// ==================== update the drawcar function (maaz-dev) ====================
 void drawCar() {
 
-    int pixelX = taxiCol * CELL_SIZE;
-    int pixelY = (ROWS - 1 - taxiRow) * CELL_SIZE;
-    DrawSquare(pixelX, pixelY, CELL_SIZE, colors[YELLOW]);
 
-}
-    // ===================== drawcar function END =====================
 //  This function is called automatically every frame to draw
 //  everything on screen.
 //
@@ -559,21 +957,30 @@ void GameDisplay() {
 
     drawBoard(board);   
 
-    // ==================== MAAZ WEEK 2 DISPLAY ====================
-    if (hasPassenger) {
-        drawDestination(); 
+    if (destActive) {
+        drawDestination();     // under everything else on the road
     }
-    // ===================== MAAZ WEEK 2 DISPLAY END ===============
+
+    drawObstacles();
 
     if (passengerActive) {
-        drawPassenger();     
+        drawPassenger();
     }
-    drawTaxi();           
 
-    drawHUD();             
-    // ===================== MAAZ WEEK 2 HUD END ===============
+    drawTaxi();
 
-    glutSwapBuffers();     // once, at the very end
+    DrawString(820, 760, "Score: " + to_string(score), colors[WHITE]);
+    DrawString(820, 720, "Time: " + to_string(timeLeft / 60) + ":" +
+               (timeLeft % 60 < 10 ? "0" : "") + to_string(timeLeft % 60), colors[WHITE]);
+    if (gameOver) {
+        DrawString(820, 660, "GAME OVER", colors[WHITE]);
+        DrawString(820, 620, score >= 100 ? "YOU WIN" : "YOU LOSE", colors[WHITE]);
+    } else {
+        DrawString(820, 660, hasPassenger ? "Go to GREEN" : "Pick up RED", colors[WHITE]);
+        DrawString(820, 620, "Space: interact", colors[WHITE]);
+    }
+
+    glutSwapBuffers();
 }
 // ============================================================
 //  NonPrintableKeys
@@ -605,7 +1012,7 @@ void NonPrintableKeys(int key, int x, int y) {
     }
 
     // Move only if the new cell is a road inside the board.
-    if (isRoad(newRow, newCol)) {
+    if ((newRow != taxiRow || newCol != taxiCol) && isRoad(newRow, newCol)) {
         taxiRow = newRow;
         taxiCol = newCol;
     }
@@ -681,10 +1088,6 @@ void PrintableKeys(unsigned char key, int x, int y) {
     // ===================== MAAZ WEEK 2 day-2 START MENU INPUT END ================
     if (gameOver) return;
 // printable keys updated (maaz-dev)
-    // Press 'b' or 'B' to place a bomb (placeholder – add your logic here)
-    if (key == 'b' || key == 'B') {
-        cout << "Bomb placed at (" << carX << ", " << carY << ")" << endl;
-    }
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
     if (key == ' ') {
         // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
@@ -692,11 +1095,15 @@ void PrintableKeys(unsigned char key, int x, int y) {
             int rowDiff = abs(taxiRow - passengerRow);
             int colDiff = abs(taxiCol - passengerCol);
 
-            // Taxi passenger ke upar ho ya bilkul saath wale cell (1 step) par ho
-            if (rowDiff + colDiff <= 1) {
+            // Pickup only from an orthogonally adjacent cell.
+            if (rowDiff + colDiff == 1) {
+                spawnDestination();
+                if (!destActive) {
+                    cout << "No valid destination available." << endl;
+                    return;
+                }
                 passengerActive = false;
                 hasPassenger = true;
-                spawnDestination();
                 cout << "Passenger Picked Up! Destination -> Row: "
                      << destRow << ", Col: " << destCol << endl;
             } else {
@@ -705,8 +1112,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
         }
         // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
         else if (hasPassenger) {
-            if (taxiRow == destRow && taxiCol == destCol) {
+            if (destActive && taxiRow == destRow && taxiCol == destCol) {
                 hasPassenger = false;
+                destActive = false;
                 score += 10;
                 cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
                 spawnPassenger();   // agla passenger road par spawn karo
@@ -733,13 +1141,11 @@ void PrintableKeys(unsigned char key, int x, int y) {
 //    - Update the score
 //    - Spawn enemies
 //
-//  Do NOT remove the glutTimerFunc call at the bottom –
+//  Do NOT remove the glutTimerFunc call at the bottom â€“
 //  it schedules the next Timer call.
 // ============================================================
 void Timer(int unused) {
 
-    // Move the demo car back and forth automatically
-    moveDemoCar();
 
     // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
    if (gameState == 1 && !gameOver) {
@@ -853,29 +1259,17 @@ int main(int argc, char* argv[]) {
     glutMouseFunc(MouseClicked);            // mouse button clicks
     glutPassiveMotionFunc(MouseMoved);      // mouse movement (no button held)
     glutMotionFunc(MousePressedAndMoved);   // mouse movement (button held down)
-    glutTimerFunc(100, Timer, 0);           // start the timer (fires every 100 ms)
-
-    // Hand control to the library – it will call our functions as needed.
-    // This line never returns.
     board = createBoard();
     fillBoard(board);
-    if (allRoadsConnected()) {
-        cout << "All roads connected" << endl;
-    } else {
+    if (!allRoadsConnected()) {
         cout << "WARNING: some roads are cut off" << endl;
     }
-    
-    for (int r = 0; r < ROWS; r++) {
-    for (int c = 0; c < COLS; c++) {
-        cout << isRoad(r, c);
-    }
-    cout << endl;
-    }
-        board = createBoard();
-    fillBoard(board);
-    spawnPassenger();          // new: board must exist before this
-    cout << isRoad(-1, 0) << isRoad(20, 5) << isRoad(5, 20) << isRoad(5, -1) << endl;
+    spawnPassenger();
+    spawnObstacles();
+    // Destination stays hidden until pickup.
+    gameStartMs = glutGet(GLUT_ELAPSED_TIME);
+    glutTimerFunc(100, Timer, 0);
     glutMainLoop();
+    deleteBoard(board); // if the GLUT implementation returns
     return 0;
-
 }
