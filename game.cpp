@@ -42,10 +42,6 @@ const int CELL_SIZE = 40;
 int taxiRow = 0;   // Top row (0 to 19)
 int taxiCol = 0;   // Left column (0 to 19)
 
-//Passenger var by sohaib
-int passengerRow = 0;
-int passengerCol = 0;
-bool passengerActive = false;
 
 // ========== MULTIPLE PASSENGERS (SOHAIB) ==========
 
@@ -73,7 +69,7 @@ float destinationGreen[3] = {0.0f, 0.75f, 0.0f};
 // ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
 bool hasPassenger = false;   
 int timeLeft = 180;        
-int timerTicks = 0;         
+int gameStartMs = 0;         
 bool gameOver = false;     
 int gameState = 0;           // 0 = Start Menu, 1 = Playing
 int menuStep = 0;            // 0 = Select Taxi Color, 1 = Enter Player Name
@@ -590,37 +586,8 @@ int handlePassengerSpace() {
 
     return 0;
 }
-//Puts the pessanger in random place on the road. Sohaib on  15/12/2026
-// Puts the passenger on a random road cell that is not the taxi's cell.
-void spawnPassenger() {
-    int validCells[ROWS * COLS];
-    int count = 0;
-    for (int row = 0; row < ROWS; row++) {
-        for (int col = 0; col < COLS; col++) {
-            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
-                && !isObstacle(row, col)) {
-                validCells[count++] = row * COLS + col;
-            }
-        }
-    }
-    passengerActive = (count > 0);
-    if (!passengerActive) return;
-    int cell = validCells[rand() % count];
-    passengerRow = cell / COLS;
-    passengerCol = cell % COLS;
-}
-// Draws the passenger as a body and a head.
-void drawPassenger() {
-    int x = cellX(passengerCol);
-    int y = cellY(passengerRow);
-
-    DrawRectangle(x + 13, y + 6, 14, 16, taxiRed);     // body
-    DrawCircle(x + 20, y + 28, 6, taxiRed);            // head
-}
-
-
 // Places MAX_OBSTACLES obstacles on random road cells.
-// Must be called AFTER the board and the passenger exist.
+// Call after creating the board, before initializing passengers.
 void spawnObstacles() {
     obstacleCount = 0;
 
@@ -629,16 +596,12 @@ void spawnObstacles() {
     for (int row = 0; row < ROWS; row++) {
         for (int col = 0; col < COLS; col++) {
 
-        bool onTaxi      = (row == taxiRow && col == taxiCol);
-        bool onPassenger =
-        isPassenger(row, col) ||
-        (passengerActive &&
-        row == passengerRow &&
-         col == passengerCol);
+            bool onTaxi = (row == taxiRow && col == taxiCol);
+            bool onPassenger = isPassenger(row, col);
 
-        if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
-            validCells[count++] = row * COLS + col;
-        }
+            if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
+                validCells[count++] = row * COLS + col;
+            }
         }
     }
     while (obstacleCount < MAX_OBSTACLES && count > 0) {
@@ -653,28 +616,6 @@ void spawnObstacles() {
         validCells[index] = validCells[--count]; // remove chosen cell
         
     }
-}
-
-// Chooses a drop-off cell. It must be a road, not the taxi, not the passenger,
-// not an obstacle, and at least 6 cells away from the passenger so the trip is not trivial.
-void spawnDestination() {
-    int validCells[ROWS * COLS];
-    int count = 0;
-    for (int row = 0; row < ROWS; row++) {
-        for (int col = 0; col < COLS; col++) {
-            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
-                && !(row == passengerRow && col == passengerCol)
-                && !isObstacle(row, col)
-                && abs(row - passengerRow) + abs(col - passengerCol) >= 6) {
-                validCells[count++] = row * COLS + col;
-            }
-        }
-    }
-    destActive = (count > 0);
-    if (!destActive) return;
-    int cell = validCells[rand() % count];
-    destRow = cell / COLS;
-    destCol = cell % COLS;
 }
 
 // Draws the destination as a green square with a smaller white square inside it.
@@ -829,22 +770,6 @@ void fillBoard(int** board) {
 }
 // ==========Sohaib==================================================
 // ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
-// Random road cell par green destination banata hai (taxi ki current cell se alag)
-void spawnDestination() {
-    int r, c;
-    do {
-        r = rand() % ROWS;
-        c = rand() % COLS;
-    } while (!isRoad(r, c) || (r == taxiRow && c == taxiCol));
-
-    destRow = r;
-    destCol = c;
-}
-
-// Green destination cell draw karta hai
-void drawDestination() {
-    DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
-}
 // ==================== MAAZ: LEADERBOARD (highscores.txt) ====================
 // Scores aur names dono ko ek saath descending order (highest first) sort karta hai
 void sortLeaderboard() {
@@ -900,17 +825,18 @@ void loadLeaderboard() {
 }
 
 // Sorted top 5 leaderboard ko highscores.txt mein overwrite karke save karta hai
-void saveLeaderboard() {
+bool saveLeaderboard() {
     ofstream fout("highscores.txt");
     if (!fout) {
         cout << "Error: Could not open highscores.txt for writing!" << endl;
-        return;
+        return false;
     }
 
     for (int i = 0; i < highScoreCount; i++) {
         fout << highScores[i] << " " << highScoreNames[i] << "\n";
     }
     fout.close();
+    return !fout.fail();
 }
 
 // Agar naya score Top 5 mein aaye to add/replace, sort, aur file update karta hai
@@ -933,7 +859,10 @@ bool updateLeaderboard(string name, int newScore) {
 
     if (updated) {
         sortLeaderboard();
-        saveLeaderboard();
+        if (!saveLeaderboard()) {
+            loadLeaderboard();
+            return false;
+        }
         cout << "Leaderboard updated: " << name << " - " << newScore << endl;
     }
     return updated;
@@ -985,13 +914,16 @@ void drawHUD() {
 
     DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
     DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
-    DrawString(820, 720, "Player: " + playerName, colors[WHITE]);
+    DrawString(820, 720, "Player:", colors[WHITE]);
+    DrawString(820, 690, playerName.substr(0, 12), colors[WHITE]);
 
     if (hasPassenger) {
-        DrawString(820, 680, "Status: Drop at GREEN", colors[GREEN]);
+        DrawString(820, 650, "Go to GREEN", destinationGreen);
     } else {
-        DrawString(820, 680, "Status: Pick RED", colors[YELLOW]);
+        DrawString(820, 650, "Pick up RED", taxiYellow);
     }
+    DrawString(820, 610, "Waiting: " + Num2Str(countWaitingPassengers()), colors[WHITE]);
+    DrawString(820, 570, "Space: interact", colors[WHITE]);
 }
 //updated by Maaz khan in week2 function drawGameOverScreen()
 // 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
@@ -1010,8 +942,6 @@ void drawGameOverScreen() {
 }
 // ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
-//// ==================== update the drawcar function (maaz-dev) ====================
-void drawCar() {
 
 
 //  This function is called automatically every frame to draw
@@ -1046,22 +976,10 @@ void GameDisplay() {
 
     drawObstacles();
 
-    if (passengerActive) {
-        drawPassenger();
-    }
+    drawPassengers();
 
     drawTaxi();
-
-    DrawString(820, 760, "Score: " + to_string(score), colors[WHITE]);
-    DrawString(820, 720, "Time: " + to_string(timeLeft / 60) + ":" +
-               (timeLeft % 60 < 10 ? "0" : "") + to_string(timeLeft % 60), colors[WHITE]);
-    if (gameOver) {
-        DrawString(820, 660, "GAME OVER", colors[WHITE]);
-        DrawString(820, 620, score >= 100 ? "YOU WIN" : "YOU LOSE", colors[WHITE]);
-    } else {
-        DrawString(820, 660, hasPassenger ? "Go to GREEN" : "Pick up RED", colors[WHITE]);
-        DrawString(820, 620, "Space: interact", colors[WHITE]);
-    }
+    drawHUD();
 
     glutSwapBuffers();
 }
@@ -1118,6 +1036,7 @@ void NonPrintableKeys(int key, int x, int y) {
 void PrintableKeys(unsigned char key, int x, int y) {
 
      if (key == 27) {
+        deletePassengers();
         deleteBoard(board);
         exit(0);
     }
@@ -1154,6 +1073,7 @@ void PrintableKeys(unsigned char key, int x, int y) {
                 if (playerName.empty()) {
                     playerName = "Player";
                 }
+                gameStartMs = glutGet(GLUT_ELAPSED_TIME);
                 gameState = 1;
                 cout << "Game Started! Player: " << playerName
                      << " | Taxi: " << (isYellowTaxi ? "Yellow" : "Red") << endl;
@@ -1173,37 +1093,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
 // printable keys updated (maaz-dev)
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
     if (key == ' ') {
-        // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
-        if (!hasPassenger && passengerActive) {
-            int rowDiff = abs(taxiRow - passengerRow);
-            int colDiff = abs(taxiCol - passengerCol);
-
-            // Pickup only from an orthogonally adjacent cell.
-            if (rowDiff + colDiff == 1) {
-                spawnDestination();
-                if (!destActive) {
-                    cout << "No valid destination available." << endl;
-                    return;
-                }
-                passengerActive = false;
-                hasPassenger = true;
-                cout << "Passenger Picked Up! Destination -> Row: "
-                     << destRow << ", Col: " << destCol << endl;
-            } else {
-                cout << "Too far from passenger to pick up!" << endl;
-            }
-        }
-        // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
-        else if (hasPassenger) {
-            if (destActive && taxiRow == destRow && taxiCol == destCol) {
-                hasPassenger = false;
-                destActive = false;
-                score += 10;
-                cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
-                spawnPassenger();   // agla passenger road par spawn karo
-            } else {
-                cout << "Drive to the GREEN cell to drop off!" << endl;
-            }
+        if (handlePassengerSpace() == 2) {
+            score += 10;
+            cout << "Passenger dropped off! +10 | Total Score: " << score << endl;
         }
     }
     // ===================== MAAZ WEEK 2 SPACEBAR END =====================
@@ -1224,28 +1116,23 @@ void PrintableKeys(unsigned char key, int x, int y) {
 //    - Update the score
 //    - Spawn enemies
 //
-//  Do NOT remove the glutTimerFunc call at the bottom â€“
+//  Do NOT remove the glutTimerFunc call at the bottom Ã¢â‚¬â€œ
 //  it schedules the next Timer call.
 // ============================================================
 void Timer(int unused) {
 
 
     // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
-   if (gameState == 1 && !gameOver) {
-        timerTicks++;
-        if (timerTicks >= 10) {       // 10 * 100ms = 1 second
-            timerTicks = 0;
-            if (timeLeft > 0) {
-                timeLeft--;
+    if (gameState == 1 && !gameOver) {
+        int elapsedSeconds = (glutGet(GLUT_ELAPSED_TIME) - gameStartMs) / 1000;
+        timeLeft = elapsedSeconds >= 180 ? 0 : 180 - elapsedSeconds;
+        if (timeLeft == 0) {
+            gameOver = true;
+            if (!leaderboardSaved) {
+                madeTop5 = updateLeaderboard(playerName, score);
+                leaderboardSaved = true;
             }
-           if (timeLeft == 0) {
-                gameOver = true;
-                if (!leaderboardSaved) {
-                    madeTop5 = updateLeaderboard(playerName, score);
-                    leaderboardSaved = true;
-                }
-                cout << "Time Up! Final Score: " << score << endl;
-            }
+            cout << "Time Up! Final Score: " << score << endl;
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
@@ -1347,12 +1234,18 @@ int main(int argc, char* argv[]) {
     if (!allRoadsConnected()) {
         cout << "WARNING: some roads are cut off" << endl;
     }
-    spawnPassenger();
     spawnObstacles();
-    // Destination stays hidden until pickup.
-    gameStartMs = glutGet(GLUT_ELAPSED_TIME);
+    if (!initPassengers()) {
+        cout << "Passenger initialization failed!" << endl;
+        deleteBoard(board);
+        return 1;
+    }
+    // Load existing scores even if the player never opens the leaderboard.
+    loadLeaderboard();
+    // Timer begins when the player presses Enter in the start menu.
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
+    deletePassengers();
     deleteBoard(board); // if the GLUT implementation returns
     return 0;
 }
