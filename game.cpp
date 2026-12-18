@@ -188,11 +188,21 @@ bool isRoad(int row, int col) {
     return board[row][col] == 0;
 }
 
-
 const int MAX_OBSTACLES = 5;
 int obstacleRow[MAX_OBSTACLES];
 int obstacleCol[MAX_OBSTACLES];
 int obstacleCount = 0;
+
+// Obstacle types
+const int TREE = 0;
+const int BOX = 1;
+
+int obstacleType[MAX_OBSTACLES];
+
+// Custom obstacle colours
+float treeGreen[3] = {0.10f, 0.45f, 0.15f};
+float boxBrown[3] = {0.75f, 0.45f, 0.20f};
+float boxBorder[3] = {0.40f, 0.22f, 0.10f};
 
 // True if there is already an obstacle on this cell.
 bool isObstacle(int row, int col) {
@@ -624,8 +634,12 @@ void spawnObstacles() {
         int cell = validCells[index];
         obstacleRow[obstacleCount] = cell / COLS;
         obstacleCol[obstacleCount] = cell % COLS;
+
+        // Assign tree or box alternately.
+        obstacleType[obstacleCount] = obstacleCount % 2;
         obstacleCount++;
         validCells[index] = validCells[--count]; // remove chosen cell
+        
     }
 }
 
@@ -659,13 +673,52 @@ void drawDestination() {
     DrawSquare(x + 4, y + 4, CELL_SIZE - 8, destinationGreen);
     DrawSquare(x + 12, y + 12, CELL_SIZE - 24, colors[WHITE]);
 }
+// Draws a tree inside its grid cell.
+void drawTree(int x, int y) {
 
-// Draws every obstacle as a square inside its cell.
+    // Tree trunk
+    DrawRectangle(x + 17, y + 4,
+                  6, 16, obstacleBrown);
+
+    // Tree leaves
+    DrawCircle(x + 20, y + 25,
+               12, treeGreen);
+}
+// Draws a wooden box inside its grid cell.
+void drawBox(int x, int y) {
+
+    // Outer border
+    DrawSquare(x + 7, y + 7,
+               26, boxBorder);
+
+    // Inner wooden surface
+    DrawSquare(x + 10, y + 10,
+               20, boxBrown);
+
+    // Horizontal wooden strip
+    DrawRectangle(x + 10, y + 18,
+                  20, 4, boxBorder);
+
+    // Vertical wooden strip
+    DrawRectangle(x + 18, y + 10,
+                  4, 20, boxBorder);
+}
+// Draws every obstacle according to its type.
 void drawObstacles() {
+
     for (int i = 0; i < obstacleCount; i++) {
+
         int x = cellX(obstacleCol[i]);
         int y = cellY(obstacleRow[i]);
-        DrawSquare(x + 8, y + 8, CELL_SIZE - 16, obstacleBrown);
+
+        if (obstacleType[i] == TREE) {
+
+            drawTree(x, y);
+
+        } else if (obstacleType[i] == BOX) {
+
+            drawBox(x, y);
+        }
     }
 }
 //=================Sohaib======================
