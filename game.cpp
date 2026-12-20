@@ -1227,36 +1227,42 @@ void drawGameOverScreen() {
 //  drawn earlier (like layers of paper).
 //
 void GameDisplay() {
+
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
-// ==================== MAAZ WEEK-2 day-2 START MENU ====================
+
+    // Start Menu
     if (gameState == 0) {
         drawStartMenu();
         glutSwapBuffers();
         return;
     }
-    // ===================== MAAZ WEEK-2 day-2 START MENU END ================
-    // ==================== MAAZ WEEK 2 GAME OVER ====================
+
+    // Game Over Screen
     if (gameOver) {
         drawGameOverScreen();
         glutSwapBuffers();
         return;
     }
-    // ===================== MAAZ WEEK 2 GAME OVER END ================
 
-    drawBoard(board);   
+    // Draw game board
+    drawBoard(board);
 
+    // Draw destination
     if (destActive) {
-        drawDestination();     // under everything else on the road
+        drawDestination();
     }
 
+    // Draw game objects
     drawObstacles();
-
     drawPassengers();
-
+    drawCars();
     drawTaxi();
+
+    // Draw HUD
     drawHUD();
 
+    // Display the completed frame
     glutSwapBuffers();
 }
 // ============================================================
@@ -1311,11 +1317,12 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
 
-     if (key == 27) {
-        deletePassengers();
-        deleteBoard(board);
-        exit(0);
-    }
+if (key == 27) {
+    deleteTraffic();
+    deletePassengers();
+    deleteBoard(board);
+    exit(0);
+}
    // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
     if (gameState == 0) {
         if (menuStep == 0) {
@@ -1412,11 +1419,12 @@ void Timer(int unused) {
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
+// Update NPC movement
+updateTraffic();
 
-    // Schedule the next Timer call (100 ms = 0.1 seconds from now)
-    glutTimerFunc(100, Timer, 0);
+glutTimerFunc(100, Timer, 0);
 
-    glutPostRedisplay();    // redraw the screen after each timer tick
+glutPostRedisplay();
 }
 
 
@@ -1511,17 +1519,22 @@ int main(int argc, char* argv[]) {
         cout << "WARNING: some roads are cut off" << endl;
     }
     spawnObstacles();
-    if (!initPassengers()) {
-        cout << "Passenger initialization failed!" << endl;
-        deleteBoard(board);
-        return 1;
-    }
+// Initialize NPC cars
+    if (!initTraffic()) {
+    cout << "Traffic initialization failed!" << endl;
+    deletePassengers();
+    deleteBoard(board);
+    return 1;
+}
     // Load existing scores even if the player never opens the leaderboard.
     loadLeaderboard();
     // Timer begins when the player presses Enter in the start menu.
     glutTimerFunc(100, Timer, 0);
-    glutMainLoop();
-    deletePassengers();
-    deleteBoard(board); // if the GLUT implementation returns
-    return 0;
+glutMainLoop();
+
+deleteTraffic();
+deletePassengers();
+deleteBoard(board);
+
+return 0;
 }
