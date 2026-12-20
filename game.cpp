@@ -101,7 +101,19 @@ const int UP = 0;
 const int DOWN = 1;
 const int LEFT = 2;
 const int RIGHT = 3;
+
+// NPC movement timing
+int carMoveInterval = 500;
+int lastCarMoveTime = -1;
+
+// NPC car colors
+float npcColors[3][3] = {
+    {0.15f, 0.35f, 0.90f}, // Blue
+    {0.60f, 0.20f, 0.80f}, // Purple
+    {0.10f, 0.65f, 0.75f}  // Cyan
+};
 // ======================================
+
 
 // ============================================================
 //  SetCanvasSize
@@ -384,6 +396,149 @@ bool initTraffic() {
     }
 
     return true;
+}
+
+// Draws all NPC cars.
+void drawCars() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int x = cellX(carCols[i]);
+        int y = cellY(carRows[i]);
+
+        // Car body
+        DrawRectangle(x + 4, y + 10, 32, 18,
+                      npcColors[i % 3]);
+
+        // Left wheel
+        DrawCircle(x + 12, y + 10, 5, colors[BLACK]);
+
+        // Right wheel
+        DrawCircle(x + 28, y + 10, 5, colors[BLACK]);
+    }
+}
+// Checks whether an NPC car can move into a cell.
+bool canCarMove(int row, int col) {
+
+    if (row < 0 || row >= ROWS ||
+        col < 0 || col >= COLS) {
+        return false;
+    }
+
+    if (!isRoad(row, col)) {
+        return false;
+    }
+
+    if (isObstacle(row, col)) {
+        return false;
+    }
+
+    if (isPassenger(row, col)) {
+        return false;
+    }
+
+    if (isOtherCar(row, col)) {
+        return false;
+    }
+
+    if (row == taxiRow && col == taxiCol) {
+        return false;
+    }
+
+    if (destActive &&
+        row == destRow && col == destCol) {
+        return false;
+    }
+
+    return true;
+}
+
+// Moves one NPC car.
+void moveCar(int index) {
+
+    int rowChange[4] = {-1, 1, 0, 0};
+    int colChange[4] = {0, 0, -1, 1};
+
+    int direction = carDirections[index];
+    int opposite;
+
+    // Find the opposite direction.
+    if (direction % 2 == 0) {
+        opposite = direction + 1;
+    }
+    else {
+        opposite = direction - 1;
+    }
+
+    int validDirections[4];
+    int count = 0;
+
+    // Check available directions.
+    for (int d = 0; d < 4; d++) {
+
+        // Avoid immediately reversing.
+        if (d == opposite) {
+            continue;
+        }
+
+        int newRow = carRows[index] + rowChange[d];
+        int newCol = carCols[index] + colChange[d];
+
+        if (canCarMove(newRow, newCol)) {
+            validDirections[count] = d;
+            count++;
+        }
+    }
+
+    // Reverse if no other direction is available.
+    if (count == 0) {
+
+        int newRow = carRows[index] + rowChange[opposite];
+        int newCol = carCols[index] + colChange[opposite];
+
+        if (!canCarMove(newRow, newCol)) {
+            return;
+        }
+
+        direction = opposite;
+    }
+    else {
+        direction = validDirections[rand() % count];
+    }
+
+    // Update the car position.
+    carRows[index] += rowChange[direction];
+    carCols[index] += colChange[direction];
+
+    // Remember the direction.
+    carDirections[index] = direction;
+}
+
+// Automatically updates all NPC cars.
+void updateTraffic() {
+
+    // Cars only move during gameplay.
+    if (gameState != 1 || gameOver) {
+        return;
+    }
+
+    int currentTime = glutGet(GLUT_ELAPSED_TIME);
+
+    // Initialize movement timer.
+    if (lastCarMoveTime == -1) {
+        lastCarMoveTime = currentTime;
+        return;
+    }
+
+    // Move cars after the specified interval.
+    if (currentTime - lastCarMoveTime >= carMoveInterval) {
+
+        for (int i = 0; i < carCount; i++) {
+            moveCar(i);
+        }
+
+        lastCarMoveTime = currentTime;
+    }
 }
 // Spawns one waiting passenger at the specified index.
 bool spawnWaitingPassenger(int index) {
