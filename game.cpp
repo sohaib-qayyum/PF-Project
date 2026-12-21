@@ -106,6 +106,11 @@ const int RIGHT = 3;
 int carMoveInterval = 500;
 int lastCarMoveTime = -1;
 
+// NPC difficulty progression
+int successfulDeliveries = 0;
+
+const int SPEED_INCREASE = 50;
+const int MIN_CAR_INTERVAL = 150;
 // NPC car colors
 float npcColors[3][3] = {
     {0.15f, 0.35f, 0.90f}, // Blue
@@ -538,6 +543,42 @@ void updateTraffic() {
         }
 
         lastCarMoveTime = currentTime;
+    }
+}
+// Increases traffic difficulty every two deliveries.
+void recordSuccessfulDelivery() {
+
+    successfulDeliveries++;
+
+    cout << "Successful deliveries: "
+         << successfulDeliveries << endl;
+
+    if (successfulDeliveries % 2 == 0) {
+
+        // Add another NPC car.
+        if (spawnCar()) {
+            cout << "New NPC car added!" << endl;
+        }
+        else {
+            cout << "Unable to spawn another car." << endl;
+        }
+
+        // Increase movement speed.
+        if (carMoveInterval > MIN_CAR_INTERVAL) {
+
+            carMoveInterval -= SPEED_INCREASE;
+
+            if (carMoveInterval < MIN_CAR_INTERVAL) {
+                carMoveInterval = MIN_CAR_INTERVAL;
+            }
+        }
+
+        // Display updated difficulty.
+        cout << "Total NPC Cars: "
+             << carCount << endl;
+
+        cout << "Movement Interval: "
+             << carMoveInterval << " ms" << endl;
     }
 }
 // Spawns one waiting passenger at the specified index.
