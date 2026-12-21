@@ -1417,11 +1417,18 @@ if (key == 27) {
 // printable keys updated (maaz-dev)
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
     if (key == ' ') {
-        if (handlePassengerSpace() == 2) {
-            score += 10;
-            cout << "Passenger dropped off! +10 | Total Score: " << score << endl;
-        }
+
+    if (handlePassengerSpace() == 2) {
+
+        score += 10;
+
+        // Update NPC difficulty.
+        recordSuccessfulDelivery();
+
+        cout << "Passenger dropped off! +10 | Total Score: "
+             << score << endl;
     }
+}
     // ===================== MAAZ WEEK 2 SPACEBAR END =====================
      
     glutPostRedisplay();    // redraw the screen after the key press
@@ -1463,7 +1470,7 @@ void Timer(int unused) {
 // Update NPC movement
 updateTraffic();
 
-glutTimerFunc(100, Timer, 0);
+glutTimerFunc(50, Timer, 0);
 
 glutPostRedisplay();
 }
