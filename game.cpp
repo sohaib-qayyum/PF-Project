@@ -745,24 +745,7 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
-// ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
-// Random road cell par green destination banata hai (taxi ki current cell se alag)
-void spawnDestination() {
-    int r, c;
-    do {
-        r = rand() % ROWS;
-        c = rand() % COLS;
-    } while (!isRoad(r, c) || (r == taxiRow && c == taxiCol));
 
-    destRow = r;
-    destCol = c;
-}
-
-// Green destination cell draw karta hai
-void drawDestination() {
-    DrawSquare(cellX(destCol), cellY(destRow), CELL_SIZE, colors[GREEN]);
-}
-// ==================== MAAZ: LEADERBOARD (highscores.txt) ====================
 // Scores aur names dono ko ek saath descending order (highest first) sort karta hai
 void sortLeaderboard() {
     for (int i = 0; i < highScoreCount - 1; i++) {
@@ -927,8 +910,6 @@ void drawGameOverScreen() {
 }
 // ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
-//// ==================== update the drawcar function (maaz-dev) ====================
-void drawCar() {
 
 
 //  This function is called automatically every frame to draw
@@ -991,9 +972,24 @@ void GameDisplay() {
 //  key  -> which key was pressed (e.g. GLUT_KEY_LEFT)
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
-// non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
+// non-printablekeys has been updated on week-2 day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
    if (gameState != 1 || gameOver) return;
+   // Taxi speed control
+static int lastMoveTime = -180;
+int currentTime = glutGet(GLUT_ELAPSED_TIME);
+int moveDelay;
+
+if (taxiColor == taxiYellow) {
+    moveDelay = 100;
+}
+else {
+    moveDelay = 180;
+}
+
+if (currentTime - lastMoveTime < moveDelay) {
+    return;
+}
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -1011,11 +1007,12 @@ void NonPrintableKeys(int key, int x, int y) {
         newRow = taxiRow + 1;
     }
 
-    // Move only if the new cell is a road inside the board.
-    if ((newRow != taxiRow || newCol != taxiCol) && isRoad(newRow, newCol)) {
-        taxiRow = newRow;
-        taxiCol = newCol;
-    }
+    // Move only if the new cell is a road inside the board. updated by maaz
+ if ((newRow != taxiRow || newCol != taxiCol) && isRoad(newRow, newCol)) {
+    taxiRow = newRow;
+    taxiCol = newCol;
+    lastMoveTime = currentTime;
+}
 
     cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
 
@@ -1267,7 +1264,7 @@ int main(int argc, char* argv[]) {
     spawnPassenger();
     spawnObstacles();
     // Destination stays hidden until pickup.
-    gameStartMs = glutGet(GLUT_ELAPSED_TIME);
+
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
     deleteBoard(board); // if the GLUT implementation returns
