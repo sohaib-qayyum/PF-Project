@@ -42,10 +42,6 @@ const int CELL_SIZE = 40;
 int taxiRow = 0;   // Top row (0 to 19)
 int taxiCol = 0;   // Left column (0 to 19)
 
-//Passenger var by sohaib
-int passengerRow = 0;
-int passengerCol = 0;
-bool passengerActive = false;
 
 // ========== MULTIPLE PASSENGERS (SOHAIB) ==========
 
@@ -73,7 +69,7 @@ float destinationGreen[3] = {0.0f, 0.75f, 0.0f};
 // ==================== MAAZ WEEK 2 day-1: PASSENGER & DESTINATION ====================
 bool hasPassenger = false;   
 int timeLeft = 180;        
-int timerTicks = 0;         
+int gameStartMs = 0;         
 bool gameOver = false;     
 int gameState = 0;           // 0 = Start Menu, 1 = Playing
 int menuStep = 0;            // 0 = Select Taxi Color, 1 = Enter Player Name
@@ -89,7 +85,39 @@ bool madeTop5 = false;          // Game over screen par Top 5 message ke liye
 // ===================== MAAZ (maaz-dev) =====================
 // The player's score (increases as the game progresses).
 int score = 0;
+// ========== NPC CARS (SOHAIB) ==========
 
+const int INITIAL_CARS = 3;
+const int MAX_CARS = ROWS * COLS;
+
+int carCount = 0;
+
+int* carRows = nullptr;
+int* carCols = nullptr;
+int* carDirections = nullptr;
+
+// Directions
+const int UP = 0;
+const int DOWN = 1;
+const int LEFT = 2;
+const int RIGHT = 3;
+
+// NPC movement timing
+int carMoveInterval = 500;
+int lastCarMoveTime = -1;
+
+// NPC difficulty progression
+int successfulDeliveries = 0;
+
+const int SPEED_INCREASE = 50;
+const int MIN_CAR_INTERVAL = 150;
+// NPC car colors
+float npcColors[3][3] = {
+    {0.15f, 0.35f, 0.90f}, // Blue
+    {0.60f, 0.20f, 0.80f}, // Purple
+    {0.10f, 0.65f, 0.75f}  // Cyan
+};
+// ======================================
 
 
 // ============================================================
@@ -200,11 +228,21 @@ bool isRoad(int row, int col) {
     return board[row][col] == 0;
 }
 
-
 const int MAX_OBSTACLES = 5;
 int obstacleRow[MAX_OBSTACLES];
 int obstacleCol[MAX_OBSTACLES];
 int obstacleCount = 0;
+
+// Obstacle types
+const int TREE = 0;
+const int BOX = 1;
+
+int obstacleType[MAX_OBSTACLES];
+
+// Custom obstacle colours
+float treeGreen[3] = {0.10f, 0.45f, 0.15f};
+float boxBrown[3] = {0.75f, 0.45f, 0.20f};
+float boxBorder[3] = {0.40f, 0.22f, 0.10f};
 
 // True if there is already an obstacle on this cell.
 bool isObstacle(int row, int col) {
@@ -259,6 +297,290 @@ bool isPassenger(int row, int col) {
 
     return false;
 }
+// Allocates memory for NPC cars.
+void createTraffic() {
+
+    carRows = new int[MAX_CARS];
+    carCols = new int[MAX_CARS];
+    carDirections = new int[MAX_CARS];
+
+    carCount = 0;
+}
+// Releases NPC car memory.
+void deleteTraffic() {
+
+    delete[] carRows;
+    delete[] carCols;
+    delete[] carDirections;
+
+    carRows = nullptr;
+    carCols = nullptr;
+    carDirections = nullptr;
+
+    carCount = 0;
+}
+
+
+// Checks whether an NPC car occupies a cell.
+bool isOtherCar(int row, int col) {
+
+    for (int i = 0; i < carCount; i++) {
+
+        if (carRows[i] == row &&
+            carCols[i] == col) {
+
+            return true;
+        }
+    }
+
+    return false;
+}
+// Spawns one NPC car on a valid road.
+
+
+bool spawnCar() {
+
+    if (carRows == nullptr || carCount >= MAX_CARS) {
+        return false;
+    }
+
+    int validCells[ROWS * COLS];
+    int count = 0;
+
+    for (int row = 0; row < ROWS; row++) {
+
+        for (int col = 0; col < COLS; col++) {
+
+            bool onTaxi =
+                (row == taxiRow && col == taxiCol);
+
+            bool onDestination =
+                (destActive &&
+                 row == destRow && col == destCol);
+
+            if (isRoad(row, col) &&
+                !onTaxi &&
+                !onDestination &&
+                !isObstacle(row, col) &&
+                !isPassenger(row, col) &&
+                !isOtherCar(row, col)) {
+
+                validCells[count++] = row * COLS + col;
+            }
+        }
+    }
+
+    if (count == 0) {
+        return false;
+    }
+
+    int cell = validCells[rand() % count];
+
+    carRows[carCount] = cell / COLS;
+    carCols[carCount] = cell % COLS;
+
+    carDirections[carCount] = rand() % 4;
+
+    carCount++;
+
+    return true;
+}
+
+// Initializes the NPC traffic system.
+bool initTraffic() {
+
+    deleteTraffic();
+    createTraffic();
+
+    for (int i = 0; i < INITIAL_CARS; i++) {
+
+        if (!spawnCar()) {
+            deleteTraffic();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Draws all NPC cars.
+void drawCars() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int x = cellX(carCols[i]);
+        int y = cellY(carRows[i]);
+
+        // Car body
+        DrawRectangle(x + 4, y + 10, 32, 18,
+                      npcColors[i % 3]);
+
+        // Left wheel
+        DrawCircle(x + 12, y + 10, 5, colors[BLACK]);
+
+        // Right wheel
+        DrawCircle(x + 28, y + 10, 5, colors[BLACK]);
+    }
+}
+// Checks whether an NPC car can move into a cell.
+bool canCarMove(int row, int col) {
+
+    if (row < 0 || row >= ROWS ||
+        col < 0 || col >= COLS) {
+        return false;
+    }
+
+    if (!isRoad(row, col)) {
+        return false;
+    }
+
+    if (isObstacle(row, col)) {
+        return false;
+    }
+
+    if (isPassenger(row, col)) {
+        return false;
+    }
+
+    if (isOtherCar(row, col)) {
+        return false;
+    }
+
+    if (row == taxiRow && col == taxiCol) {
+        return false;
+    }
+
+    if (destActive &&
+        row == destRow && col == destCol) {
+        return false;
+    }
+
+    return true;
+}
+
+// Moves one NPC car.
+void moveCar(int index) {
+
+    int rowChange[4] = {-1, 1, 0, 0};
+    int colChange[4] = {0, 0, -1, 1};
+
+    int direction = carDirections[index];
+    int opposite;
+
+    // Find the opposite direction.
+    if (direction % 2 == 0) {
+        opposite = direction + 1;
+    }
+    else {
+        opposite = direction - 1;
+    }
+
+    int validDirections[4];
+    int count = 0;
+
+    // Check available directions.
+    for (int d = 0; d < 4; d++) {
+
+        // Avoid immediately reversing.
+        if (d == opposite) {
+            continue;
+        }
+
+        int newRow = carRows[index] + rowChange[d];
+        int newCol = carCols[index] + colChange[d];
+
+        if (canCarMove(newRow, newCol)) {
+            validDirections[count] = d;
+            count++;
+        }
+    }
+
+    // Reverse if no other direction is available.
+    if (count == 0) {
+
+        int newRow = carRows[index] + rowChange[opposite];
+        int newCol = carCols[index] + colChange[opposite];
+
+        if (!canCarMove(newRow, newCol)) {
+            return;
+        }
+
+        direction = opposite;
+    }
+    else {
+        direction = validDirections[rand() % count];
+    }
+
+    // Update the car position.
+    carRows[index] += rowChange[direction];
+    carCols[index] += colChange[direction];
+
+    // Remember the direction.
+    carDirections[index] = direction;
+}
+
+// Automatically updates all NPC cars.
+void updateTraffic() {
+
+    // Cars only move during gameplay.
+    if (gameState != 1 || gameOver) {
+        return;
+    }
+
+    int currentTime = glutGet(GLUT_ELAPSED_TIME);
+
+    // Initialize movement timer.
+    if (lastCarMoveTime == -1) {
+        lastCarMoveTime = currentTime;
+        return;
+    }
+
+    // Move cars after the specified interval.
+    if (currentTime - lastCarMoveTime >= carMoveInterval) {
+
+        for (int i = 0; i < carCount; i++) {
+            moveCar(i);
+        }
+
+        lastCarMoveTime = currentTime;
+    }
+}
+// Increases traffic difficulty every two deliveries.
+void recordSuccessfulDelivery() {
+
+    successfulDeliveries++;
+
+    cout << "Successful deliveries: "
+         << successfulDeliveries << endl;
+
+    if (successfulDeliveries % 2 == 0) {
+
+        // Add another NPC car.
+        if (spawnCar()) {
+            cout << "New NPC car added!" << endl;
+        }
+        else {
+            cout << "Unable to spawn another car." << endl;
+        }
+
+        // Increase movement speed.
+        if (carMoveInterval > MIN_CAR_INTERVAL) {
+
+            carMoveInterval -= SPEED_INCREASE;
+
+            if (carMoveInterval < MIN_CAR_INTERVAL) {
+                carMoveInterval = MIN_CAR_INTERVAL;
+            }
+        }
+
+        // Display updated difficulty.
+        cout << "Total NPC Cars: "
+             << carCount << endl;
+
+        cout << "Movement Interval: "
+             << carMoveInterval << " ms" << endl;
+    }
+}
 // Spawns one waiting passenger at the specified index.
 bool spawnWaitingPassenger(int index) {
 
@@ -282,17 +604,18 @@ bool spawnWaitingPassenger(int index) {
             bool onDestination =
                 (destActive &&
                  row == destRow && col == destCol);
-
             if (isRoad(row, col) &&
                 !onTaxi &&
                 !onDestination &&
                 !isObstacle(row, col) &&
-                !isPassenger(row, col)) {
+                !isPassenger(row, col) &&
+                !isOtherCar(row, col)) {
 
                 validCells[count++] = row * COLS + col;
-            }
-        }
-    }
+
+            } // Close if
+        }     // Close inner for loop
+    }         // Close outer for loop
 
     if (count == 0) {
         return false;
@@ -459,14 +782,14 @@ bool spawnDestinationForPassenger(int pickupRow, int pickupCol) {
             int distance = abs(row - pickupRow)
                          + abs(col - pickupCol);
 
-            if (isRoad(row, col) &&
-                !isObstacle(row, col) &&
-                !isPassenger(row, col) &&
-                !(row == taxiRow && col == taxiCol) &&
-                distance >= 6) {
+           if (isRoad(row, col) &&
+            !isObstacle(row, col) &&
+            !isPassenger(row, col) &&
+            !isOtherCar(row, col) &&  // NEW LINE
+        !(row == taxiRow && col == taxiCol) && distance >= 6) {
 
-                validCells[count++] = row * COLS + col;
-            }
+    validCells[count++] = row * COLS + col;
+}
         }
     }
 
@@ -554,37 +877,34 @@ bool dropPassenger() {
 
     return true;
 }
-//Puts the pessanger in random place on the road. Sohaib on  15/12/2026
-// Puts the passenger on a random road cell that is not the taxi's cell.
-void spawnPassenger() {
-    int validCells[ROWS * COLS];
-    int count = 0;
-    for (int row = 0; row < ROWS; row++) {
-        for (int col = 0; col < COLS; col++) {
-            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
-                && !isObstacle(row, col)) {
-                validCells[count++] = row * COLS + col;
-            }
+// Handles passenger pickup and drop-off.
+// 0 = unsuccessful interaction
+// 1 = successful pickup
+// 2 = successful delivery
+
+int handlePassengerSpace() {
+
+    if (gameOver) {
+        return 0;
+    }
+
+    if (!hasPassenger) {
+
+        if (pickupPassenger()) {
+            return 1;
+        }
+
+    } else {
+
+        if (dropPassenger()) {
+            return 2;
         }
     }
-    passengerActive = (count > 0);
-    if (!passengerActive) return;
-    int cell = validCells[rand() % count];
-    passengerRow = cell / COLS;
-    passengerCol = cell % COLS;
+
+    return 0;
 }
-// Draws the passenger as a body and a head.
-void drawPassenger() {
-    int x = cellX(passengerCol);
-    int y = cellY(passengerRow);
-
-    DrawRectangle(x + 13, y + 6, 14, 16, taxiRed);     // body
-    DrawCircle(x + 20, y + 28, 6, taxiRed);            // head
-}
-
-
 // Places MAX_OBSTACLES obstacles on random road cells.
-// Must be called AFTER the board and the passenger exist.
+// Call after creating the board, before initializing passengers.
 void spawnObstacles() {
     obstacleCount = 0;
 
@@ -593,12 +913,12 @@ void spawnObstacles() {
     for (int row = 0; row < ROWS; row++) {
         for (int col = 0; col < COLS; col++) {
 
-        bool onTaxi      = (row == taxiRow && col == taxiCol);
-        bool onPassenger = (passengerActive && row == passengerRow && col == passengerCol);
+            bool onTaxi = (row == taxiRow && col == taxiCol);
+            bool onPassenger = isPassenger(row, col);
 
-        if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
-            validCells[count++] = row * COLS + col;
-        }
+            if (isRoad(row, col) && !onTaxi && !onPassenger && !isObstacle(row, col)) {
+                validCells[count++] = row * COLS + col;
+            }
         }
     }
     while (obstacleCount < MAX_OBSTACLES && count > 0) {
@@ -606,31 +926,13 @@ void spawnObstacles() {
         int cell = validCells[index];
         obstacleRow[obstacleCount] = cell / COLS;
         obstacleCol[obstacleCount] = cell % COLS;
+
+        // Assign tree or box alternately.
+        obstacleType[obstacleCount] = obstacleCount % 2;
         obstacleCount++;
         validCells[index] = validCells[--count]; // remove chosen cell
+        
     }
-}
-
-// Chooses a drop-off cell. It must be a road, not the taxi, not the passenger,
-// not an obstacle, and at least 6 cells away from the passenger so the trip is not trivial.
-void spawnDestination() {
-    int validCells[ROWS * COLS];
-    int count = 0;
-    for (int row = 0; row < ROWS; row++) {
-        for (int col = 0; col < COLS; col++) {
-            if (isRoad(row, col) && !(row == taxiRow && col == taxiCol)
-                && !(row == passengerRow && col == passengerCol)
-                && !isObstacle(row, col)
-                && abs(row - passengerRow) + abs(col - passengerCol) >= 6) {
-                validCells[count++] = row * COLS + col;
-            }
-        }
-    }
-    destActive = (count > 0);
-    if (!destActive) return;
-    int cell = validCells[rand() % count];
-    destRow = cell / COLS;
-    destCol = cell % COLS;
 }
 
 // Draws the destination as a green square with a smaller white square inside it.
@@ -641,13 +943,52 @@ void drawDestination() {
     DrawSquare(x + 4, y + 4, CELL_SIZE - 8, destinationGreen);
     DrawSquare(x + 12, y + 12, CELL_SIZE - 24, colors[WHITE]);
 }
+// Draws a tree inside its grid cell.
+void drawTree(int x, int y) {
 
-// Draws every obstacle as a square inside its cell.
+    // Tree trunk
+    DrawRectangle(x + 17, y + 4,
+                  6, 16, obstacleBrown);
+
+    // Tree leaves
+    DrawCircle(x + 20, y + 25,
+               12, treeGreen);
+}
+// Draws a wooden box inside its grid cell.
+void drawBox(int x, int y) {
+
+    // Outer border
+    DrawSquare(x + 7, y + 7,
+               26, boxBorder);
+
+    // Inner wooden surface
+    DrawSquare(x + 10, y + 10,
+               20, boxBrown);
+
+    // Horizontal wooden strip
+    DrawRectangle(x + 10, y + 18,
+                  20, 4, boxBorder);
+
+    // Vertical wooden strip
+    DrawRectangle(x + 18, y + 10,
+                  4, 20, boxBorder);
+}
+// Draws every obstacle according to its type.
 void drawObstacles() {
+
     for (int i = 0; i < obstacleCount; i++) {
+
         int x = cellX(obstacleCol[i]);
         int y = cellY(obstacleRow[i]);
-        DrawSquare(x + 8, y + 8, CELL_SIZE - 16, obstacleBrown);
+
+        if (obstacleType[i] == TREE) {
+
+            drawTree(x, y);
+
+        } else if (obstacleType[i] == BOX) {
+
+            drawBox(x, y);
+        }
     }
 }
 //=================Sohaib======================
@@ -800,17 +1141,18 @@ void loadLeaderboard() {
 }
 
 // Sorted top 5 leaderboard ko highscores.txt mein overwrite karke save karta hai
-void saveLeaderboard() {
+bool saveLeaderboard() {
     ofstream fout("highscores.txt");
     if (!fout) {
         cout << "Error: Could not open highscores.txt for writing!" << endl;
-        return;
+        return false;
     }
 
     for (int i = 0; i < highScoreCount; i++) {
         fout << highScores[i] << " " << highScoreNames[i] << "\n";
     }
     fout.close();
+    return !fout.fail();
 }
 
 // Agar naya score Top 5 mein aaye to add/replace, sort, aur file update karta hai
@@ -833,7 +1175,10 @@ bool updateLeaderboard(string name, int newScore) {
 
     if (updated) {
         sortLeaderboard();
-        saveLeaderboard();
+        if (!saveLeaderboard()) {
+            loadLeaderboard();
+            return false;
+        }
         cout << "Leaderboard updated: " << name << " - " << newScore << endl;
     }
     return updated;
@@ -885,13 +1230,16 @@ void drawHUD() {
 
     DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
     DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
-    DrawString(820, 720, "Player: " + playerName, colors[WHITE]);
+    DrawString(820, 720, "Player:", colors[WHITE]);
+    DrawString(820, 690, playerName.substr(0, 12), colors[WHITE]);
 
     if (hasPassenger) {
-        DrawString(820, 680, "Status: Drop at GREEN", colors[GREEN]);
+        DrawString(820, 650, "Go to GREEN", destinationGreen);
     } else {
-        DrawString(820, 680, "Status: Pick RED", colors[YELLOW]);
+        DrawString(820, 650, "Pick up RED", taxiYellow);
     }
+    DrawString(820, 610, "Waiting: " + Num2Str(countWaitingPassengers()), colors[WHITE]);
+    DrawString(820, 570, "Space: interact", colors[WHITE]);
 }
 //updated by Maaz khan in week2 function drawGameOverScreen()
 // 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
@@ -944,22 +1292,10 @@ void GameDisplay() {
 
     drawObstacles();
 
-    if (passengerActive) {
-        drawPassenger();
-    }
+    drawPassengers();
 
     drawTaxi();
-
-    DrawString(820, 760, "Score: " + to_string(score), colors[WHITE]);
-    DrawString(820, 720, "Time: " + to_string(timeLeft / 60) + ":" +
-               (timeLeft % 60 < 10 ? "0" : "") + to_string(timeLeft % 60), colors[WHITE]);
-    if (gameOver) {
-        DrawString(820, 660, "GAME OVER", colors[WHITE]);
-        DrawString(820, 620, score >= 100 ? "YOU WIN" : "YOU LOSE", colors[WHITE]);
-    } else {
-        DrawString(820, 660, hasPassenger ? "Go to GREEN" : "Pick up RED", colors[WHITE]);
-        DrawString(820, 620, "Space: interact", colors[WHITE]);
-    }
+    drawHUD();
 
     glutSwapBuffers();
 }
@@ -1061,6 +1397,7 @@ if ((newRow != taxiRow || newCol != taxiCol)
 void PrintableKeys(unsigned char key, int x, int y) {
 
      if (key == 27) {
+        deletePassengers();
         deleteBoard(board);
         exit(0);
     }
@@ -1097,6 +1434,7 @@ void PrintableKeys(unsigned char key, int x, int y) {
                 if (playerName.empty()) {
                     playerName = "Player";
                 }
+                gameStartMs = glutGet(GLUT_ELAPSED_TIME);
                 gameState = 1;
                 cout << "Game Started! Player: " << playerName
                      << " | Taxi: " << (isYellowTaxi ? "Yellow" : "Red") << endl;
@@ -1116,37 +1454,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
 // printable keys updated (maaz-dev)
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
     if (key == ' ') {
-        // Case 1: Taxi khali hai aur passenger road par hai -> Pickup check
-        if (!hasPassenger && passengerActive) {
-            int rowDiff = abs(taxiRow - passengerRow);
-            int colDiff = abs(taxiCol - passengerCol);
-
-            // Pickup only from an orthogonally adjacent cell.
-            if (rowDiff + colDiff == 1) {
-                spawnDestination();
-                if (!destActive) {
-                    cout << "No valid destination available." << endl;
-                    return;
-                }
-                passengerActive = false;
-                hasPassenger = true;
-                cout << "Passenger Picked Up! Destination -> Row: "
-                     << destRow << ", Col: " << destCol << endl;
-            } else {
-                cout << "Too far from passenger to pick up!" << endl;
-            }
-        }
-        // Case 2: Passenger taxi mein hai -> Green destination par Drop-off check
-        else if (hasPassenger) {
-            if (destActive && taxiRow == destRow && taxiCol == destCol) {
-                hasPassenger = false;
-                destActive = false;
-                score += 10;
-                cout << "Passenger Dropped Off! +10 Score | Total Score: " << score << endl;
-                spawnPassenger();   // agla passenger road par spawn karo
-            } else {
-                cout << "Drive to the GREEN cell to drop off!" << endl;
-            }
+        if (handlePassengerSpace() == 2) {
+            score += 10;
+            cout << "Passenger dropped off! +10 | Total Score: " << score << endl;
         }
     }
     // ===================== MAAZ WEEK 2 SPACEBAR END =====================
@@ -1167,28 +1477,23 @@ void PrintableKeys(unsigned char key, int x, int y) {
 //    - Update the score
 //    - Spawn enemies
 //
-//  Do NOT remove the glutTimerFunc call at the bottom â€“
+//  Do NOT remove the glutTimerFunc call at the bottom Ã¢â‚¬â€œ
 //  it schedules the next Timer call.
 // ============================================================
 void Timer(int unused) {
 
 
     // ==================== MAAZ WEEK 2: 3-MINUTE TIMER ====================
-   if (gameState == 1 && !gameOver) {
-        timerTicks++;
-        if (timerTicks >= 10) {       // 10 * 100ms = 1 second
-            timerTicks = 0;
-            if (timeLeft > 0) {
-                timeLeft--;
+    if (gameState == 1 && !gameOver) {
+        int elapsedSeconds = (glutGet(GLUT_ELAPSED_TIME) - gameStartMs) / 1000;
+        timeLeft = elapsedSeconds >= 180 ? 0 : 180 - elapsedSeconds;
+        if (timeLeft == 0) {
+            gameOver = true;
+            if (!leaderboardSaved) {
+                madeTop5 = updateLeaderboard(playerName, score);
+                leaderboardSaved = true;
             }
-           if (timeLeft == 0) {
-                gameOver = true;
-                if (!leaderboardSaved) {
-                    madeTop5 = updateLeaderboard(playerName, score);
-                    leaderboardSaved = true;
-                }
-                cout << "Time Up! Final Score: " << score << endl;
-            }
+            cout << "Time Up! Final Score: " << score << endl;
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
@@ -1290,12 +1595,12 @@ int main(int argc, char* argv[]) {
     if (!allRoadsConnected()) {
         cout << "WARNING: some roads are cut off" << endl;
     }
-    spawnPassenger();
     spawnObstacles();
     // Destination stays hidden until pickup.
 
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
+    deletePassengers();
     deleteBoard(board); // if the GLUT implementation returns
     return 0;
 }
