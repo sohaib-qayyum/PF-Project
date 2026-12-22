@@ -1086,8 +1086,7 @@ void fillBoard(int** board) {
     placeBlock(board, 16, 16, 17, 17);
 }
 // ==========Sohaib==================================================
-// ==================== MAAZ WEEK 2: HELPER FUNCTIONS ====================
-// ==================== MAAZ: LEADERBOARD (highscores.txt) ====================
+
 // Scores aur names dono ko ek saath descending order (highest first) sort karta hai
 void sortLeaderboard() {
     for (int i = 0; i < highScoreCount - 1; i++) {
@@ -1309,9 +1308,25 @@ void GameDisplay() {
 //  key  -> which key was pressed (e.g. GLUT_KEY_LEFT)
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
-// non-printablekeys has been updated on day-3 and again updated on day-4 (maaz-dev)
+// non-printablekeys has been updated on week-2 day-3 and again updated on day-4 (maaz-dev)
 void NonPrintableKeys(int key, int x, int y) {
    if (gameState != 1 || gameOver) return;
+   // Taxi speed control
+static int lastMoveTime = -180;
+static bool obstacleHit = false;
+int currentTime = glutGet(GLUT_ELAPSED_TIME);
+int moveDelay;
+
+if (taxiColor == taxiYellow) {
+    moveDelay = 100;
+}
+else {
+    moveDelay = 180;
+}
+
+if (currentTime - lastMoveTime < moveDelay) {
+    return;
+}
 
     int newRow = taxiRow;       // start from the current cell
     int newCol = taxiCol;
@@ -1329,11 +1344,40 @@ void NonPrintableKeys(int key, int x, int y) {
         newRow = taxiRow + 1;
     }
 
-    // Move only if the new cell is a road inside the board.
-    if ((newRow != taxiRow || newCol != taxiCol) && isRoad(newRow, newCol)) {
+ 
+// Check road and obstacle collision  updated by maaz
+if ((newRow != taxiRow || newCol != taxiCol)
+    && isRoad(newRow, newCol)) {
+
+    // Check if taxi hits an obstacle
+    if (isObstacle(newRow, newCol)) {
+
+        if (!obstacleHit) {
+
+            if (isYellowTaxi) {
+                score -= 4;
+                cout << "Yellow Taxi hit obstacle! -4 points" << endl;
+            }
+            else {
+                score -= 2;
+                cout << "Red Taxi hit obstacle! -2 points" << endl;
+            }
+
+            obstacleHit = true;
+
+            cout << "Current Score: " << score << endl;
+        }
+    }
+    else {
+        // Move taxi on clear road
         taxiRow = newRow;
         taxiCol = newCol;
+        lastMoveTime = currentTime;
+
+        // Reset collision after moving away
+        obstacleHit = false;
     }
+}
 
     cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
 
@@ -1552,14 +1596,8 @@ int main(int argc, char* argv[]) {
         cout << "WARNING: some roads are cut off" << endl;
     }
     spawnObstacles();
-    if (!initPassengers()) {
-        cout << "Passenger initialization failed!" << endl;
-        deleteBoard(board);
-        return 1;
-    }
-    // Load existing scores even if the player never opens the leaderboard.
-    loadLeaderboard();
-    // Timer begins when the player presses Enter in the start menu.
+    // Destination stays hidden until pickup.
+
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
     deletePassengers();
