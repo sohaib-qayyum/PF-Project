@@ -1314,6 +1314,7 @@ void NonPrintableKeys(int key, int x, int y) {
    // Taxi speed control
 static int lastMoveTime = -180;
 static bool obstacleHit = false;
+static bool passengerHit = false;
 int currentTime = glutGet(GLUT_ELAPSED_TIME);
 int moveDelay;
 
@@ -1345,12 +1346,24 @@ if (currentTime - lastMoveTime < moveDelay) {
     }
 
  
-// Check road and obstacle collision  updated by maaz
+// Check road and collision - updated by Maaz
 if ((newRow != taxiRow || newCol != taxiCol)
     && isRoad(newRow, newCol)) {
 
-    // Check if taxi hits an obstacle
-    if (isObstacle(newRow, newCol)) {
+    // Check if taxi hits a passenger
+    if (isPassenger(newRow, newCol)) {
+
+        if (!passengerHit) {
+            score -= 5;
+            passengerHit = true;
+
+            cout << "Passenger hit! -5 points" << endl;
+            cout << "Current Score: " << score << endl;
+        }
+    }
+
+    // Check if taxi hits an obstacle updated by maaz khan
+    else if (isObstacle(newRow, newCol)) {
 
         if (!obstacleHit) {
 
@@ -1368,6 +1381,7 @@ if ((newRow != taxiRow || newCol != taxiCol)
             cout << "Current Score: " << score << endl;
         }
     }
+
     else {
         // Move taxi on clear road
         taxiRow = newRow;
@@ -1376,10 +1390,12 @@ if ((newRow != taxiRow || newCol != taxiCol)
 
         // Reset collision after moving away
         obstacleHit = false;
+        passengerHit = false;
     }
 }
 
-    cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
+    cout << "Taxi Position -> Row: " << taxiRow
+         << ", Col: " << taxiCol << endl;
 
     glutPostRedisplay();
 }
@@ -1596,7 +1612,15 @@ int main(int argc, char* argv[]) {
         cout << "WARNING: some roads are cut off" << endl;
     }
     spawnObstacles();
-    // Destination stays hidden until pickup.
+   // Initialize waiting passengers
+if (!initPassengers()) {
+    cout << "Passenger initialization failed!" << endl;
+    deleteBoard(board);
+    return 1;
+}
+
+// Load existing leaderboard scores
+loadLeaderboard();
 
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
