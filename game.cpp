@@ -1293,6 +1293,7 @@ void GameDisplay() {
     drawObstacles();
 
     drawPassengers();
+    drawCars();
 
     drawTaxi();
     drawHUD();
@@ -1412,11 +1413,12 @@ if ((newRow != taxiRow || newCol != taxiCol)
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
 
-     if (key == 27) {
-        deletePassengers();
-        deleteBoard(board);
-        exit(0);
-    }
+    if (key == 27) {
+    deleteTraffic();
+    deletePassengers();
+    deleteBoard(board);
+    exit(0);
+}
    // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
     if (gameState == 0) {
         if (menuStep == 0) {
@@ -1472,6 +1474,7 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (key == ' ') {
         if (handlePassengerSpace() == 2) {
             score += 10;
+            recordSuccessfulDelivery();
             cout << "Passenger dropped off! +10 | Total Score: " << score << endl;
         }
     }
@@ -1513,6 +1516,8 @@ void Timer(int unused) {
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
+    // Update NPC car movement
+updateTraffic();
 
     // Schedule the next Timer call (100 ms = 0.1 seconds from now)
     glutTimerFunc(100, Timer, 0);
@@ -1618,12 +1623,19 @@ if (!initPassengers()) {
     deleteBoard(board);
     return 1;
 }
-
+// Initialize NPC traffic update by Maaz khan
+if (!initTraffic()) {
+    cout << "Traffic initialization failed!" << endl;
+    deletePassengers();
+    deleteBoard(board);
+    return 1;
+}
 // Load existing leaderboard scores
 loadLeaderboard();
 
     glutTimerFunc(100, Timer, 0);
     glutMainLoop();
+    deleteTraffic();
     deletePassengers();
     deleteBoard(board); // if the GLUT implementation returns
     return 0;
