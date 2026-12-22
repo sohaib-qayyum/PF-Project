@@ -90,6 +90,7 @@ int score = 0;
 const int INITIAL_CARS = 3;
 const int MAX_CARS = ROWS * COLS;
 
+bool carHit[MAX_CARS] = {};
 int carCount = 0;
 
 int* carRows = nullptr;
@@ -517,6 +518,9 @@ void moveCar(int index) {
 
     // Remember the direction.
     carDirections[index] = direction;
+    // Reset collision when NPC moves
+    carHit[index] = false;
+
 }
 
 // Automatically updates all NPC cars.
@@ -1363,6 +1367,35 @@ if ((newRow != taxiRow || newCol != taxiCol)
         }
     }
 
+        // Check collision with NPC cars 
+    else if (isOtherCar(newRow, newCol)) {
+
+        for (int i = 0; i < carCount; i++) {
+
+            if (carRows[i] == newRow &&
+                carCols[i] == newCol) {
+
+                if (!carHit[i]) {
+
+                    if (isYellowTaxi) {
+                        score -= 2;
+                        cout << "Yellow taxi hit car! -2 points" << endl;
+                    }
+                    else {
+                        score -= 3;
+                        cout << "Red taxi hit car! -3 points" << endl;
+                    }
+
+                    carHit[i] = true;
+
+                    cout << "Current Score: " << score << endl;
+                }
+
+                break;
+            }
+        }
+    }
+
     // Check if taxi hits an obstacle updated by maaz khan
     else if (isObstacle(newRow, newCol)) {
 
@@ -1392,6 +1425,9 @@ if ((newRow != taxiRow || newCol != taxiCol)
         // Reset collision after moving away
         obstacleHit = false;
         passengerHit = false;
+        for (int i = 0; i < carCount; i++) {
+    carHit[i] = false;
+}
     }
 }
 
