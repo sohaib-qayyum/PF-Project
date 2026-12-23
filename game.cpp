@@ -91,6 +91,8 @@ const int INITIAL_CARS = 3;
 const int MAX_CARS = ROWS * COLS;
 
 bool carHit[MAX_CARS] = {};
+// Track overtaking progress for each NPC car
+int overtakeState[MAX_CARS] = {};
 int carCount = 0;
 
 int* carRows = nullptr;
@@ -516,11 +518,113 @@ void moveCar(int index) {
     carRows[index] += rowChange[direction];
     carCols[index] += colChange[direction];
 
-    // Remember the direction.
-    carDirections[index] = direction;
-    // Reset collision when NPC moves
-    carHit[index] = false;
+  // Reset overtaking if NPC changes direction
+if (carDirections[index] != direction) {
+    overtakeState[index] = 0;
+}
 
+// Remember the direction
+carDirections[index] = direction;
+
+// Reset collision when NPC moves
+carHit[index] = false;
+
+}
+// Check overtaking for each NPC car maaz
+void checkOvertaking(int newRow, int newCol) {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int direction = carDirections[i];
+
+        bool behind = false;
+        bool beside = false;
+        bool ahead = false;
+        bool sameDirection = false;
+
+        // Moving right
+        if (direction == RIGHT) {
+
+            sameDirection = (newCol > taxiCol);
+
+            if (abs(newRow - carRows[i]) == 1) {
+
+                behind = (newCol < carCols[i]);
+                beside = (newCol == carCols[i]);
+                ahead = (newCol > carCols[i]);
+            }
+        }
+
+        // Moving left
+        else if (direction == LEFT) {
+
+            sameDirection = (newCol < taxiCol);
+
+            if (abs(newRow - carRows[i]) == 1) {
+
+                behind = (newCol > carCols[i]);
+                beside = (newCol == carCols[i]);
+                ahead = (newCol < carCols[i]);
+            }
+        }
+
+        // Moving up
+        else if (direction == UP) {
+
+            sameDirection = (newRow < taxiRow);
+
+            if (abs(newCol - carCols[i]) == 1) {
+
+                behind = (newRow > carRows[i]);
+                beside = (newRow == carRows[i]);
+                ahead = (newRow < carRows[i]);
+            }
+        }
+
+        // Moving down
+        else if (direction == DOWN) {
+
+            sameDirection = (newRow > taxiRow);
+
+            if (abs(newCol - carCols[i]) == 1) {
+
+                behind = (newRow < carRows[i]);
+                beside = (newRow == carRows[i]);
+                ahead = (newRow > carRows[i]);
+            }
+        }
+
+        // Reset if taxi changes direction
+        if (!sameDirection) {
+            overtakeState[i] = 0;
+            continue;
+        }
+
+        // Taxi is behind the car
+        if (behind) {
+            overtakeState[i] = 1;
+        }
+
+        // Taxi reaches the side of the car
+        else if (beside) {
+            overtakeState[i] = 2;
+        }
+
+        // Successful overtake
+        else if (ahead && overtakeState[i] == 2) {
+
+            score += 1;
+
+            cout << "Successful overtake! +1 point" << endl;
+            cout << "Current Score: " << score << endl;
+
+            overtakeState[i] = 0;
+        }
+
+        else {
+            overtakeState[i] = 0;
+        }
+    }
 }
 
 // Automatically updates all NPC cars.
@@ -1417,10 +1521,12 @@ if ((newRow != taxiRow || newCol != taxiCol)
     }
 
     else {
-        // Move taxi on clear road
-        taxiRow = newRow;
-        taxiCol = newCol;
-        lastMoveTime = currentTime;
+     // Move taxi on clear road
+checkOvertaking(newRow, newCol);
+
+   taxiRow = newRow ;
+   taxiCol = newCol;
+   lastMoveTime = currentTime;
 
         // Reset collision after moving away
         obstacleHit = false;
