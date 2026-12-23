@@ -90,6 +90,9 @@ int score = 0;
 const int INITIAL_CARS = 3;
 const int MAX_CARS = ROWS * COLS;
 
+bool carHit[MAX_CARS] = {};
+// Track overtaking progress for each NPC car
+int overtakeState[MAX_CARS] = {};
 int carCount = 0;
 
 int* carRows = nullptr;
@@ -539,8 +542,113 @@ void moveCar(int index) {
     carRows[index] += rowChange[direction];
     carCols[index] += colChange[direction];
 
-    // Remember the direction.
-    carDirections[index] = direction;
+  // Reset overtaking if NPC changes direction
+if (carDirections[index] != direction) {
+    overtakeState[index] = 0;
+}
+
+// Remember the direction
+carDirections[index] = direction;
+
+// Reset collision when NPC moves
+carHit[index] = false;
+
+}
+// Check overtaking for each NPC car maaz
+void checkOvertaking(int newRow, int newCol) {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int direction = carDirections[i];
+
+        bool behind = false;
+        bool beside = false;
+        bool ahead = false;
+        bool sameDirection = false;
+
+        // Moving right
+        if (direction == RIGHT) {
+
+            sameDirection = (newCol > taxiCol);
+
+            if (abs(newRow - carRows[i]) == 1) {
+
+                behind = (newCol < carCols[i]);
+                beside = (newCol == carCols[i]);
+                ahead = (newCol > carCols[i]);
+            }
+        }
+
+        // Moving left
+        else if (direction == LEFT) {
+
+            sameDirection = (newCol < taxiCol);
+
+            if (abs(newRow - carRows[i]) == 1) {
+
+                behind = (newCol > carCols[i]);
+                beside = (newCol == carCols[i]);
+                ahead = (newCol < carCols[i]);
+            }
+        }
+
+        // Moving up
+        else if (direction == UP) {
+
+            sameDirection = (newRow < taxiRow);
+
+            if (abs(newCol - carCols[i]) == 1) {
+
+                behind = (newRow > carRows[i]);
+                beside = (newRow == carRows[i]);
+                ahead = (newRow < carRows[i]);
+            }
+        }
+
+        // Moving down
+        else if (direction == DOWN) {
+
+            sameDirection = (newRow > taxiRow);
+
+            if (abs(newCol - carCols[i]) == 1) {
+
+                behind = (newRow < carRows[i]);
+                beside = (newRow == carRows[i]);
+                ahead = (newRow > carRows[i]);
+            }
+        }
+
+        // Reset if taxi changes direction
+        if (!sameDirection) {
+            overtakeState[i] = 0;
+            continue;
+        }
+
+        // Taxi is behind the car
+        if (behind) {
+            overtakeState[i] = 1;
+        }
+
+        // Taxi reaches the side of the car
+        else if (beside) {
+            overtakeState[i] = 2;
+        }
+
+        // Successful overtake
+        else if (ahead && overtakeState[i] == 2) {
+
+            score += 1;
+
+            cout << "Successful overtake! +1 point" << endl;
+            cout << "Current Score: " << score << endl;
+
+            overtakeState[i] = 0;
+        }
+
+        else {
+            overtakeState[i] = 0;
+        }
+    }
 }
 
 // Automatically updates all NPC cars.
@@ -1420,6 +1528,7 @@ void GameDisplay() {
     drawObstacles();
     drawPassengers();
     drawCars();
+
     drawTaxi();
 
     // Draw HUD
@@ -1443,6 +1552,7 @@ void NonPrintableKeys(int key, int x, int y) {
    // Taxi speed control
 static int lastMoveTime = -180;
 static bool obstacleHit = false;
+static bool passengerHit = false;
 int currentTime = glutGet(GLUT_ELAPSED_TIME);
 int moveDelay;
 
@@ -1473,20 +1583,91 @@ if (currentTime - lastMoveTime < moveDelay) {
         newRow = taxiRow + 1;
     }
 
-    // Keep the taxi off occupied cells. The green destination stays accessible.
-    if ((newRow != taxiRow || newCol != taxiCol) &&
-        isRoad(newRow, newCol) && !isObstacle(newRow, newCol) &&
-        !isOtherCar(newRow, newCol) && !isPassenger(newRow, newCol)) {
-        taxiRow = newRow;
-        taxiCol = newCol;
-        lastMoveTime = currentTime;
+ 
+// Check road and collision - updated by Maaz
+if ((newRow != taxiRow || newCol != taxiCol)
+    && isRoad(newRow, newCol)) {
+
+    // Check if taxi hits a passenger
+    if (isPassenger(newRow, newCol)) {
+
+        if (!passengerHit) {
+            score -= 5;
+            passengerHit = true;
+
+            cout << "Passenger hit! -5 points" << endl;
+            cout << "Current Score: " << score << endl;
+        }
+    }
+
+        // Check collision with NPC cars 
+    else if (isOtherCar(newRow, newCol)) {
+
+        for (int i = 0; i < carCount; i++) {
+
+            if (carRows[i] == newRow &&
+                carCols[i] == newCol) {
+
+                if (!carHit[i]) {
+
+                    if (isYellowTaxi) {
+                        score -= 2;
+                        cout << "Yellow taxi hit car! -2 points" << endl;
+                    }
+                    else {
+                        score -= 3;
+                        cout << "Red taxi hit car! -3 points" << endl;
+                    }
+
+                    carHit[i] = true;
+
+                    cout << "Current Score: " << score << endl;
+                }
+
+                break;
+            }
+        }
+    }
+
+    // Check if taxi hits an obstacle updated by maaz khan
+    else if (isObstacle(newRow, newCol)) {
+
+        if (!obstacleHit) {
+
+            if (isYellowTaxi) {
+                score -= 4;
+                cout << "Yellow Taxi hit obstacle! -4 points" << endl;
+            }
+            else {
+                score -= 2;
+                cout << "Red Taxi hit obstacle! -2 points" << endl;
+            }
+
+            obstacleHit = true;
+
+            cout << "Current Score: " << score << endl;
+        }
+    }
+
+    else {
+     // Move taxi on clear road
+checkOvertaking(newRow, newCol);
+
+   taxiRow = newRow ;
+   taxiCol = newCol;
+   lastMoveTime = currentTime;
 
         // Reset collision after moving away
         obstacleHit = false;
+        passengerHit = false;
+        for (int i = 0; i < carCount; i++) {
+    carHit[i] = false;
+}
     }
 }
 
-    cout << "Taxi Position -> Row: " << taxiRow << ", Col: " << taxiCol << endl;
+    cout << "Taxi Position -> Row: " << taxiRow
+         << ", Col: " << taxiCol << endl;
 
     glutPostRedisplay();
 }
@@ -1504,12 +1685,12 @@ if (currentTime - lastMoveTime < moveDelay) {
 void PrintableKeys(unsigned char key, int x, int y) {
 
     if (key == 27) {
-        deleteTraffic();
-        deletePassengers();
-        deleteBoard(board);
-        exit(0);
-    }
-    // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
+    deleteTraffic();
+    deletePassengers();
+    deleteBoard(board);
+    exit(0);
+}
+   // ==================== MAAZ WEEK 2: day-2 START MENU INPUT ====================
     if (gameState == 0) {
         if (menuStep == 0) {
             if (showLeaderboard) {
@@ -1561,11 +1742,12 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (gameOver) return;
 // printable keys updated (maaz-dev)
      // ==================== MAAZ WEEK 2: SPACEBAR PICKUP / DROP ====================
-    if (key == ' ' && handlePassengerSpace() == 2) {
-        score += 10;
-        recordSuccessfulDelivery();
-        cout << "Passenger dropped off! +10 | Total Score: "
-             << score << endl;
+    if (key == ' ') {
+        if (handlePassengerSpace() == 2) {
+            score += 10;
+            recordSuccessfulDelivery();
+            cout << "Passenger dropped off! +10 | Total Score: " << score << endl;
+        }
     }
     // ===================== MAAZ WEEK 2 SPACEBAR END =====================
      
@@ -1605,9 +1787,13 @@ void Timer(int unused) {
         }
     }
     // ===================== MAAZ WEEK 2 TIMER END =====================
-    updateTraffic();
-    glutTimerFunc(TIMER_TICK_MS, Timer, 0);
-    glutPostRedisplay();
+    // Update NPC car movement
+updateTraffic();
+
+    // Schedule the next Timer call (100 ms = 0.1 seconds from now)
+    glutTimerFunc(100, Timer, 0);
+
+    glutPostRedisplay();    // redraw the screen after each timer tick
 }
 
 
@@ -1702,6 +1888,21 @@ int main(int argc, char* argv[]) {
         cout << "WARNING: some roads are cut off" << endl;
     }
     spawnObstacles();
+   // Initialize waiting passengers
+if (!initPassengers()) {
+    cout << "Passenger initialization failed!" << endl;
+    deleteBoard(board);
+    return 1;
+}
+// Initialize NPC traffic update by Maaz khan
+if (!initTraffic()) {
+    cout << "Traffic initialization failed!" << endl;
+    deletePassengers();
+    deleteBoard(board);
+    return 1;
+}
+// Load existing leaderboard scores
+loadLeaderboard();
 
     // Spawn passengers first so traffic can avoid their cells.
     if (!initPassengers()) {
@@ -1722,7 +1923,6 @@ int main(int argc, char* argv[]) {
     // The countdown starts on Enter. This callback also drives NPC movement.
     glutTimerFunc(TIMER_TICK_MS, Timer, 0);
     glutMainLoop();
-
     deleteTraffic();
     deletePassengers();
     deleteBoard(board);
