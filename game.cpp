@@ -123,7 +123,27 @@ float npcColors[3][3] = {
 };
 // ======================================
 
+// ================= MAAZ: GUI COLORS =================
 
+// Background and panels
+float uiNavy[3] = {0.04f, 0.09f, 0.16f};
+float uiPanel[3] = {0.08f, 0.15f, 0.24f};
+float uiBorder[3] = {0.20f, 0.31f, 0.40f};
+
+// Text and highlights
+float uiYellow[3] = {1.0f, 0.80f, 0.20f};
+float uiRed[3] = {1.0f, 0.31f, 0.33f};
+float uiPurple[3] = {0.65f, 0.55f, 0.98f};
+float uiTeal[3] = {0.30f, 0.84f, 0.75f};
+float uiWhite[3] = {0.96f, 0.96f, 0.93f};
+float uiGrey[3] = {0.65f, 0.74f, 0.82f};
+
+// City background
+float uiBuilding[3] = {0.07f, 0.13f, 0.21f};
+float uiWindow[3] = {0.18f, 0.28f, 0.37f};
+float uiRoad[3] = {0.06f, 0.12f, 0.19f};
+
+// ================= GUI COLORS END =================
 // ============================================================
 //  SetCanvasSize
 //
@@ -1415,77 +1435,385 @@ bool updateLeaderboard(string name, int newScore) {
     return updated;
 }
 // ===================== MAAZ: LEADERBOARD END ====================
+void drawMenuBackground() {
+DrawRectangle(0, 0, 1020, 840, uiNavy);
+int heights[6] = {120, 230, 160, 280, 190, 250};
 
-// Game start hone se pehle Top 5 Leaderboard, Taxi Color aur Player Name dikhata hai
-void drawStartMenu() {
-    DrawString(390, 680, "=== RUSH HOUR TAXI ===", colors[YELLOW]);
-    DrawString(355, 635, "By Sohaib Qayyum & Maaz Khan", colors[WHITE]);
+for (int i = 0; i < 17; i++) {
+    int x = i * 60;
+    int h = heights[i % 6];
 
-    if (showLeaderboard) {
-        DrawString(375, 575, "=== TOP 5 LEADERBOARD ===", colors[GREEN]);
-        if (highScoreCount == 0) {
-            DrawString(360, 480, "No high scores yet!", colors[YELLOW]);
-            DrawString(305, 435, "Play a game to set the first record.", colors[WHITE]);
-        } else {
-            for (int i = 0; i < highScoreCount; i++) {
-                int yPos = 515 - i * 45;
-                string rankName = Num2Str(i + 1) + ". " + highScoreNames[i];
-                DrawString(330, yPos, rankName, colors[WHITE]);
-                DrawString(640, yPos, Num2Str(highScores[i]), colors[YELLOW]);
-            }
-        }
-        DrawString(345, 250, "Press B or L -> Back to Menu", colors[GREEN]);
-        return;
+    DrawRectangle(x, 90, 55, h, uiBuilding);
+    for (int wy = 100; wy < 90 + h - 15; wy += 20) {
+    for (int wx = x + 8; wx < x + 45; wx += 15) {
+        if ((wx + wy) % 7 == 0)
+            DrawRectangle(wx, wy, 8, 12, uiYellow);
+        else
+            DrawRectangle(wx, wy, 8, 12, uiWindow);
+    }
+}
+}
+// Road
+DrawRectangle(0, 0, 1020, 90, uiRoad);
+DrawRectangle(0, 90, 1020, 4, uiTeal);
+
+// Road markings
+for (int x = 0; x < 1020; x += 80) {
+    DrawRectangle(x, 70, 40, 4, uiGrey);
+}
+
+// Night sky stars
+for (int i = 0; i < 40; i++) {
+    int sx = (i * 137 + 19) % 1020;
+    int sy = 400 + (i * 73) % 430;
+
+    DrawSquare(sx, sy, 2, uiGrey);
+}
+}
+
+// Draw a larger taxi preview for the menu
+void drawTaxiPreview(int x, int y, float* color, float size) {
+    glPushMatrix();
+
+    glTranslatef(x, y, 0);
+    glScalef(size, size, 1);
+
+    cityCar(0, 0, color, true);
+
+    glPopMatrix();
+}
+
+// Draw scalable menu title
+void drawLargeTitle() {
+    glPushMatrix();
+
+ glTranslatef(290, 700, 0);
+   glScalef(0.55f, 0.55f, 1.0f);
+    glColor3fv(uiYellow);
+   glLineWidth(7.0f);
+
+    string title = "RUSH HOUR";
+
+    for (int i = 0; i < (int)title.size(); i++) {
+        glutStrokeCharacter(GLUT_STROKE_ROMAN, title[i]);
     }
 
-    if (menuStep == 0) {
-        DrawString(345, 530, "STEP 1: Select Your Taxi Color", colors[GREEN]);
-        DrawString(365, 480, "Press 1 -> YELLOW Taxi", colors[YELLOW]);
-        DrawString(365, 440, "Press 2 -> RED Taxi", colors[RED]);
-        DrawString(365, 400, "Press 3 -> RANDOM Taxi", colors[WHITE]);
-        DrawString(335, 330, "Press L -> View Top 5 Leaderboard", colors[YELLOW]);
+    glLineWidth(1.0f);
+    glPopMatrix();
+}
+// Game start hone se pehle Top 5 Leaderboard, Taxi Color aur Player Name dikhata hai
+void drawStartMenu() {
+    drawMenuBackground();
+drawLargeTitle();
+// Checkered flags
+for (int r = 0; r < 3; r++) {
+    for (int c = 0; c < 5; c++) {
+        if ((r + c) % 2 == 0) {
+            DrawSquare(160 + c * 15, 730 + r * 15, 15, uiWhite);
+            DrawSquare(785 + c * 15, 730 + r * 15, 15, uiWhite);
+        }
+    }
+}
+DrawString(405, 640, "M A R K E T  C I T Y", uiTeal);
+DrawString(340, 30, "Sohaib Qayyum & Maaz Khan", uiGrey);
+ if (showLeaderboard) {
+
+    // Leaderboard panel
+    DrawRectangle(197, 145, 626, 440, uiBorder);
+    DrawRectangle(200, 148, 620, 434, uiPanel);
+
+    DrawString(385, 545, "TOP 5 LEADERBOARD", uiYellow);
+
+    // Table headings
+    DrawString(240, 490, "RANK", uiGrey);
+    DrawString(365, 490, "PLAYER NAME", uiGrey);
+    DrawString(690, 490, "SCORE", uiGrey);
+
+    DrawRectangle(230, 475, 560, 2, uiBorder);
+
+    // Ranking colors
+    float silver[3] = {0.75f, 0.75f, 0.75f};
+    float bronze[3] = {0.80f, 0.50f, 0.20f};
+
+    if (highScoreCount == 0) {
+
+        DrawString(400, 380, "No high scores yet!", uiWhite);
+        DrawString(330, 335, "Play a game to set the first record.", uiGrey);
+
     } else {
-        string chosen = isYellowTaxi ? "YELLOW" : "RED";
-        DrawString(365, 540, "Selected Taxi: " + chosen, isYellowTaxi ? colors[YELLOW] : colors[RED]);
-        DrawString(335, 480, "STEP 2: Type Your Name & Press ENTER", colors[GREEN]);
-        DrawString(365, 430, "Player Name: " + playerName + "_", colors[YELLOW]);
-        DrawString(335, 370, "(Backspace to edit | ESC to exit)", colors[WHITE]);
+
+        for (int i = 0; i < highScoreCount; i++) {
+
+            int yPos = 440 - i * 50;
+
+            float* rankColor = uiWhite;
+
+            if (i == 0)
+                rankColor = uiYellow;
+            else if (i == 1)
+                rankColor = silver;
+            else if (i == 2)
+                rankColor = bronze;
+
+            DrawString(260, yPos, Num2Str(i + 1), rankColor);
+
+            DrawString(365, yPos,
+                       highScoreNames[i].substr(0, 18), uiWhite);
+
+            DrawString(690, yPos,
+                       Num2Str(highScores[i]), rankColor);
+
+            DrawRectangle(230, yPos - 15, 560, 1, uiBorder);
+        }
+    }
+
+    DrawString(375, 175, "[B / L] Back to Menu", uiTeal);
+
+    return;
+}
+
+    if (menuStep == 0) {
+  DrawString(405, 575, "Choose your taxi", uiWhite);
+
+// Yellow taxi card
+DrawRectangle(105, 300, 255, 220, uiYellow);
+DrawRectangle(108, 303, 249, 214, uiPanel);
+
+// Red taxi card
+DrawRectangle(382, 300, 255, 220, uiRed);
+DrawRectangle(385, 303, 249, 214, uiPanel);
+
+// Random taxi card
+DrawRectangle(659, 300, 255, 220, uiPurple);
+DrawRectangle(662, 303, 249, 214, uiPanel);
+// Taxi previews
+drawTaxiPreview(162, 365, taxiYellow, 3.5f);
+drawTaxiPreview(439, 365, taxiRed, 3.5f);
+
+// Random taxi previews
+drawTaxiPreview(680, 390, taxiYellow, 2.5f);
+drawTaxiPreview(790, 390, taxiRed, 2.5f);
+        DrawString(165, 340, "[1] Yellow", uiYellow);
+        DrawString(450, 340, "[2] Red", uiRed);
+        DrawString(715, 340, "[3] Random", uiPurple);
+
+        // Leaderboard option
+        DrawRectangle(280, 165, 460, 60, uiNavy);
+        DrawString(325, 185, "[L] Top 5 Leaderboard  [ESC] Exit", uiWhite);
+
+    } else {
+       // Player name panel
+DrawRectangle(197, 155, 626, 425, uiBorder);
+DrawRectangle(200, 158, 620, 419, uiPanel);
+
+// Selected taxi preview
+drawTaxiPreview(450, 450, taxiColor, 3.0f);
+
+string chosen = isYellowTaxi ? "Yellow Taxi" : "Red Taxi";
+DrawString(435, 425, chosen, taxiColor);
+
+// Player name input box
+DrawString(264, 382, "PLAYER NAME", uiGrey);
+
+DrawRectangle(264, 310, 492, 58, uiTeal);
+DrawRectangle(267, 313, 486, 52, uiNavy);
+
+DrawString(282, 330, playerName.substr(0, 24) + "_", uiWhite);
+
+// Start game button
+DrawRectangle(264, 230, 492, 55, uiYellow);
+DrawString(385, 248, "ENTER - Start Game", uiNavy);
+
+// Instructions
+DrawString(345, 180, "Backspace to edit / ESC to exit", uiGrey);
     }
 }
 
-// Right side panel (x = 820) par live Time, Score, Name aur Status dikhata hai
+
+// Draw large text for dashboard
+void drawLargeText(int x, int y, string text,
+                   float* color, float size) {
+    glPushMatrix();
+
+    glTranslatef(x, y, 0);
+    glScalef(size, size, 1.0f);
+    glColor3fv(color);
+    glLineWidth(3.0f);
+
+    for (int i = 0; i < (int)text.size(); i++) {
+        glutStrokeCharacter(GLUT_STROKE_ROMAN, text[i]);
+    }
+
+    glLineWidth(1.0f);
+    glPopMatrix();
+}
+
 void drawHUD() {
+
+    // Dashboard background and border
+    DrawRectangle(800, 0, 220, 840, uiNavy);
+    DrawRectangle(800, 0, 3, 840, uiBorder);
+
+    // Board top heading
+    DrawRectangle(0, 800, 800, 40, uiNavy);
+    DrawString(15, 812, "MARKET CITY", uiYellow);
+    DrawString(650, 812, "RUSH HOUR", uiWhite);
+
+    // Player information
+    DrawString(820, 800, "DRIVER", uiGrey);
+   DrawString(820, 760, playerName.substr(0, 10), uiWhite);
+    drawTaxiPreview(960, 775, taxiColor, 1.2f);
+
+    DrawRectangle(820, 730, 180, 2, uiBorder);
+
+    // Timer
     int mins = timeLeft / 60;
     int secs = timeLeft % 60;
-    string secStr = (secs < 10) ? ("0" + Num2Str(secs)) : Num2Str(secs);
 
-    DrawString(820, 800, "Time: " + Num2Str(mins) + ":" + secStr, colors[YELLOW]);
-    DrawString(820, 760, "Score: " + Num2Str(score), colors[WHITE]);
-    DrawString(820, 720, "Player:", colors[WHITE]);
-    DrawString(820, 690, playerName.substr(0, 12), colors[WHITE]);
+    string secStr = (secs < 10) ?
+                    ("0" + Num2Str(secs)) : Num2Str(secs);
+
+    float* timerColor = uiTeal;
+
+    if (timeLeft <= 30) {
+        timerColor = uiRed;
+    }
+
+    DrawString(820, 690, "TIME LEFT", uiGrey);
+
+ drawLargeText(820, 635,
+              Num2Str(mins) + ":" + secStr,
+              timerColor, 0.40f);
+
+    // Timer progress bar
+    int timeWidth = timeLeft;
+
+    if (timeWidth < 0)
+        timeWidth = 0;
+
+    if (timeWidth > 180)
+        timeWidth = 180;
+
+    DrawRectangle(820, 610, 180, 10, uiBorder);
+
+    if (timeWidth > 0)
+        DrawRectangle(820, 610, timeWidth, 10, timerColor);
+
+    DrawRectangle(820, 590, 180, 2, uiBorder);
+
+    // Score
+    DrawString(820, 550, "SCORE", uiGrey);
+drawLargeText(820, 495,
+              Num2Str(score), uiYellow, 0.40f);
+
+DrawString(950, 495, "/100", uiGrey);
+
+    // Score progress bar
+    int barScore = score;
+
+    if (barScore < 0)
+        barScore = 0;
+
+    if (barScore > 100)
+        barScore = 100;
+
+    int scoreWidth = barScore * 180 / 100;
+
+    DrawRectangle(820, 470, 180, 10, uiBorder);
+
+    if (scoreWidth > 0)
+        DrawRectangle(820, 470, scoreWidth, 10, uiYellow);
+
+    DrawRectangle(820, 450, 180, 2, uiBorder);
+
+    // Current mission
+    DrawString(820, 410, "MISSION", uiGrey);
 
     if (hasPassenger) {
-        DrawString(820, 650, "Go to GREEN", destinationGreen);
+        DrawString(820, 370, "Drop off", uiTeal);
+        DrawString(820, 340, "at GREEN cell", uiTeal);
     } else {
-        DrawString(820, 650, "Pick up RED", taxiYellow);
+        DrawString(820, 370, "Pick up a", uiWhite);
+        DrawString(820, 340, "passenger", uiWhite);
     }
-    DrawString(820, 610, "Waiting: " + Num2Str(countWaitingPassengers()), colors[WHITE]);
-    DrawString(820, 570, "Space: interact", colors[WHITE]);
+
+    DrawRectangle(820, 310, 180, 2, uiBorder);
+
+    // Passenger statistics
+    DrawString(820, 270, "Waiting", uiGrey);
+    DrawString(970, 270,
+               Num2Str(countWaitingPassengers()), uiWhite);
+
+    DrawString(820, 225, "Delivered", uiGrey);
+    DrawString(970, 225,
+               Num2Str(successfulDeliveries), uiWhite);
+
+    DrawRectangle(820, 195, 180, 2, uiBorder);
+
+    // Game controls
+    DrawString(820, 155, "CONTROLS", uiGrey);
+
+    DrawString(820, 110, "Arrows", uiTeal);
+    DrawString(935, 110, "Move", uiWhite);
+
+    DrawString(820, 65, "Space", uiTeal);
+    DrawString(915, 65, "Interact", uiWhite);
 }
 //updated by Maaz khan in week2 function drawGameOverScreen()
 // 3 minutes khatam hone par Win (>= 100) ya Lose screen dikhata hai
 void drawGameOverScreen() {
+
+    drawMenuBackground();
+    drawLargeTitle();
+
+    DrawString(405, 640, "M A R K E T  C I T Y", uiTeal);
+
+    // Select result color
+    float* resultColor = uiRed;
+
     if (score >= 100) {
-        DrawString(380, 490, "CONGRATULATIONS! YOU WIN!", colors[GREEN]);
+        resultColor = uiTeal;
+    }
+
+    // Result panel
+    DrawRectangle(197, 145, 626, 440, resultColor);
+    DrawRectangle(200, 148, 620, 434, uiPanel);
+
+    // Win or lose message
+    if (score >= 100) {
+        DrawString(350, 530, "CONGRATULATIONS! YOU WIN!", resultColor);
     } else {
-        DrawString(410, 490, "TIME UP! YOU LOSE!", colors[RED]);
+        DrawString(400, 530, "TIME UP! YOU LOSE!", resultColor);
     }
-    DrawString(410, 440, "Player: " + playerName, colors[YELLOW]);
-    DrawString(410, 400, "Final Score: " + Num2Str(score) + " / 100", colors[WHITE]);
+
+    DrawRectangle(260, 500, 500, 2, uiBorder);
+
+    // Final score
+    DrawString(435, 455, "FINAL SCORE", uiGrey);
+
+    DrawString(450, 410,
+               Num2Str(score) + " / 100", resultColor);
+
+    // Player details
+    DrawString(300, 355,
+               "Player: " + playerName.substr(0, 24), uiWhite);
+
+    DrawString(300, 310,
+               "Successful deliveries: " +
+               Num2Str(successfulDeliveries), uiWhite);
+
+    // Leaderboard status
     if (madeTop5) {
-        DrawString(355, 355, "NEW HIGH SCORE! Saved to Top 5!", colors[GREEN]);
+        DrawString(335, 260, "Score saved to Top 5!", uiYellow);
+    } else {
+        DrawString(365, 260, "Game completed!", uiGrey);
     }
-    DrawString(380, 310, "Press ESC to exit", colors[YELLOW]);
+
+    // Exit button
+    DrawRectangle(350, 175, 320, 50, resultColor);
+    DrawString(420, 192, "[ESC] Exit Game", uiNavy);
+
+    DrawString(340, 30, "Sohaib Qayyum & Maaz Khan", uiGrey);
 }
 // ===================== MAAZ WEEK 2 HELPERS END =====================
 //  GameDisplay
